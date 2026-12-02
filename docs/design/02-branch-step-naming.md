@@ -58,6 +58,7 @@ nightly 宛て PR の merge は **squash**（裁定 2026-10-01）。`train/` の
 | `git next` | `review/`（PR あり） | 何もしない。語り手は PR |
 | `git keep` | `spike/` → `exp/` | rename → 初 push（spike の ref は hook が拒否するので rename が先。push に失敗したら名前を戻す） |
 | `git drop` | `spike/` → 削除 | 未 commit があれば止まる。checkout 中なら trunk へ移ってから `branch -D`。trunk が別 worktree で使われていれば detached にする |
+| `git restack [--from <old-base>] [--onto <ref>] [--no-fetch]` | ステージ不変（履歴を最新 trunk 上へ） | 既定で `origin/<trunk>` を fetch し、ブランチの worktree 内で `git rebase --onto <onto> <old-base>`。`--from` 省略時は累積 diff の `patch-id` で squash merge 済みの親区間を自動検出。push は行わない |
 
 trunk は `refs/heads/nightly` か `refs/remotes/origin/nightly` があれば nightly、どちらも無ければ main。比較（merge-base、PR 本文）には origin 側の ref を優先する。clone 直後で local に nightly が無くても main 宛てにならない。
 
@@ -67,6 +68,7 @@ trunk は `refs/heads/nightly` か `refs/remotes/origin/nightly` があれば ni
 - slug の解決: slug は `^[a-z0-9-]+$` に限る（stack 形は未決なので拒否）。引数無しなら今のブランチ（ステージの列でなければ失敗）。引数ありならステージごとに `git show-ref --verify` で完全一致を探し、0 件と複数件は失敗。glob や前方一致は使わない（`drop epic` が `spike/epic/a` を消さない）
 - wip → review の門: ブランチが checkout されている worktree（`git worktree list --porcelain`）の中で `git config branch-step.test` を実行して exit 0 を要求。どこにも checkout されていない、または worktree に未 commit の変更があれば止まる（検査した状態と push する状態を一致させる）。trunk との diff に `docs/` 以外の変更があり `docs/design/` が無ければ警告（block しない）。memory ID と `gh` の存在・認証は門より前に確認する（止まったら push も rename もしない）
 - PR 作成は `gh`。`--print-pr` は `gh` を呼ばず PR コマンドを印字する（push と rename は行う。名前を dry-run にしなかったのは、副作用が無いと誤解させないため）
+- `git restack`（Stacked PR と trunk 追従）: 素の `git rebase origin/<trunk>` は 1 commit 単位の `patch-id` 一致しか飛ばせないため、2 commit 以上の親ブランチが `gh pr merge --squash` で 1 commit に潰れると親の途中 commit で競合する。`detect_squash_base` は `merge-base..branch` の累積 diff（`git diff <cur> <cand> | git patch-id --stable`）を `merge-base..onto` 側の各単一親 commit と突き合わせて親の終端（多段 stack も反復で追従）を見つけ、`git rebase --onto <onto> <old-base>` で子自身の commit だけを載せ替える。親側に分岐後のレビュー修正が入って patch-id が変わった場合は `--from <old-base>` で明示（`merge-base --is-ancestor` で祖先検査）。門と同様、対象ブランチが checkout されている clean な worktree の中でだけ走り、lead の checkout は動かさない。`hotfix/` は main 起点なので `--onto` 無しでは拒否する。テスト前に PR ブランチを書き換えないよう自動 force-push はしない
 - pre-push hook: local ref が `HEAD` / `@` なら `git symbolic-ref` で実名に解決してから判定する。local sha が全部 0（SHA-1 / SHA-256 どちらも）は削除なので通す。`<sha>:refs/heads/…` は ref 名を経由しないので止められない（仕様として SKILL.md に明記）
 - bash を選んだ理由: git subcommand と pre-push hook に runtime 依存を持ち込まない。構文は `tests/test_branch_step.py` の `test_scripts_parse` が見る（CI の `bash -n` 行はこの PR では触っていない）
 
@@ -119,3 +121,4 @@ trunk は `refs/heads/nightly` か `refs/remotes/origin/nightly` があれば ni
 - 2026-11-15: mako 裁定 —「アプデの際に、より安全で、version アプデするだけで、使える方がいい」。`git next` を打つのは agent だけという前提で、入口を git alias から plugin の `bin/`（PATH 上の外部 subcommand）へ移した。alias が担っていた「この repo は導入済み」の役目は `branch-step.enabled` に分けた。PATH 上の `git-next` は repo の alias より先に動く（git 2.56.0 で実測）ので、旧 alias が残った repo もやり直しなしで移行する。1.1.0
 - 2026-11-16: Codex での実測（Hub lead の session、vantage-point の codex-bin lane の chat と console、Codex CLI 0.167.1）で、PATH に plugin を含む要素は無かった。`.codex-plugin/plugin.json` に `bin/` や PATH の宣言は無く、公開の資料でも自動で PATH に載せる仕組みは確認できなかった。mako「OK。いいと思う。」— Codex など `bin/` を PATH に足さない環境では、agent が SKILL.md の場所から root を求めて命令ごとに前置する。`install --alias`（バージョン入りのパスを指す alias を書く逃げ道）は、使う場面が無くなったので入れる前に外した
 - 2026-11-16: codex-bin lane の Codex が改訂後の SKILL を読んで `git board` を呼ぶ確認で、前置なしの `git board` も exit 0 だった。旧 alias（`~/.claude/…/0.35.0` を指す）が残っていて、Codex でも古いバージョンが動いたため。「止まって気づく」ではなく「古いものが黙って動く」になるので、`bin/` 経由で一度動いたら旧 alias を外して印に置き換えるようにした。SKILL の「2 つ上」は file 起点か directory 起点かが曖昧という指摘で「SKILL.md があるディレクトリの ../..」に直した
+- 2026-12-02: creo-memories Purge 完走の振り返り（`mem_1ChaZvsLJYyCFvuyFAMCB9`）を受け、Stacked PR の親ブランチが trunk へ squash merge された後に自分の差分だけを最新 trunk 上へ載せ替える `git restack`（`bin/git-restack`）を追加。累積 diff の `patch-id` による自動検出と `--from` 明示の両対応。1.2.0

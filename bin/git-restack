@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# `git restack` — git は PATH 上の `git-<name>` を外部 subcommand として実行する。
+# Claude Code は有効な plugin の bin/ を、今のバージョンのパスで Bash の PATH に足す。
+# 親ブランチが trunk へ squash merge された後も含め、自分の差分だけを最新 trunk 上へ載せ替える。
+exec "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/skills/branch-step/scripts/branch-step" restack "$@"
