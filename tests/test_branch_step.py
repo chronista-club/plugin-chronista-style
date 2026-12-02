@@ -433,7 +433,7 @@ exit 1
         self.git("config", "--unset", "branch-step.enabled")
         self.git("checkout", "-q", "-b", "spike/x")
         self.commit("a")
-        for cmd in (["next"], ["keep"], ["drop"], ["board"]):
+        for cmd in (["next"], ["keep"], ["drop"], ["board"], ["restack"]):
             result = self.git_bin(*cmd, check=False)
             self.assertNotEqual(result.returncode, 0, cmd)
             self.assertIn("branch-step install", result.stderr, cmd)
@@ -449,7 +449,7 @@ exit 1
         self.assertIn("wip/x", board.stdout + board.stderr)
 
     def test_bin_ships_every_subcommand_and_the_installer(self):
-        for name in ("git-next", "git-keep", "git-drop", "git-board", "branch-step"):
+        for name in ("git-next", "git-keep", "git-drop", "git-board", "git-restack", "branch-step"):
             self.assertTrue(os.access(BIN / name, os.X_OK), name)
         self.git("config", "--unset", "branch-step.enabled")
         env = {**self.env, "PATH": f"{BIN}{os.pathsep}{self.env['PATH']}"}
@@ -487,6 +487,192 @@ exit 1
         out = self.step("board").stdout
         self.assertIn("spike/a", out)
         self.assertIn("wip/b", out)
+
+    # --- restack ---
+
+    def _squash_merge_into_origin_nightly(self, source_branch, message="squash parent", extra_commit_first=False):
+        """別 clone 上で origin/nightly に source_branch を squash merge して push する（gh pr merge --squash 相当）。"""
+        merger = Path(self.tmp.name) / f"merger-{source_branch.replace('/', '-')}"
+        self.git("clone", "-q", "-b", "nightly", str(self.origin), str(merger), cwd=Path(self.tmp.name))
+        if extra_commit_first:
+            (merger / "other-pr.txt").write_text("other\n")
+            self.git("add", "-A", cwd=merger)
+            self.git("commit", "-q", "-m", "other pr", cwd=merger)
+        # work から source_branch の commit を fetch して squash merge
+        self.git("fetch", "-q", str(self.work), f"{source_branch}:refs/tmp/src", cwd=merger)
+        self.git("merge", "-q", "--squash", "refs/tmp/src", cwd=merger)
+        self.git("commit", "-q", "-m", message, cwd=merger)
+        self.git("push", "-q", "origin", "nightly", cwd=merger)
+
+    def test_restack_auto_detects_squash_merged_parent_and_replays_only_child(self):
+        # 親ブランチが 2 commit で shared.txt を作り、子ブランチがその上に 1 commit 積む
+        self.git("checkout", "-q", "-b", "wip/parent")
+        (self.work / "shared.txt").write_text("line1\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "parent 1")
+        (self.work / "shared.txt").write_text("line1\nline2\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "parent 2")
+
+        self.git("checkout", "-q", "-b", "wip/child")
+        (self.work / "shared.txt").write_text("line1\nline2\nline3\n")
+        (self.work / "child.txt").write_text("child\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "child 1")
+
+        # 別 PR に続いて親ブランチが origin/nightly へ squash merge され、親ブランチ自体は消える
+        self._squash_merge_into_origin_nightly("wip/parent", extra_commit_first=True)
+        self.git("branch", "-q", "-D", "wip/parent")
+
+        # 素の git rebase origin/nightly だと parent 1 で add/add 競合するが、git restack は自動で旧 base を見抜く
+        self.git_bin("restack")
+        self.assertEqual(self.branch(), "wip/child")
+        count = int(self.git("rev-list", "--count", "origin/nightly..wip/child").stdout.strip())
+        self.assertEqual(count, 1, "子ブランチ自身の 1 commit だけが載せ替わる")
+        self.assertEqual((self.work / "shared.txt").read_text(), "line1\nline2\nline3\n")
+        self.assertEqual((self.work / "other-pr.txt").read_text(), "other\n")
+        self.assertEqual((self.work / "child.txt").read_text(), "child\n")
+
+    def test_restack_with_explicit_from_handles_parent_modified_before_squash(self):
+        self.git("checkout", "-q", "-b", "wip/parent")
+        (self.work / "doc.txt").write_text("header\n\nbody1\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "p1")
+        (self.work / "doc.txt").write_text("header\n\nbody1\nbody2\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "p2")
+        fork_sha = self.git("rev-parse", "HEAD").stdout.strip()
+
+        # 子を p2 から切る
+        self.git("checkout", "-q", "-b", "wip/child")
+        (self.work / "child-only.txt").write_text("mine\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "c1")
+
+        # 親にレビュー修正 p3 が入ってから squash merge（patch-id は p2 と一致しない）
+        self.git("checkout", "-q", "wip/parent")
+        (self.work / "doc.txt").write_text("HEADER-FIXED\n\nbody1\nbody2\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "p3 review fix")
+        self._squash_merge_into_origin_nightly("wip/parent")
+
+        self.git("checkout", "-q", "wip/child")
+        self.git("branch", "-q", "-D", "wip/parent")
+        self.step("restack", "--from", fork_sha)
+        count = int(self.git("rev-list", "--count", "origin/nightly..wip/child").stdout.strip())
+        self.assertEqual(count, 1)
+        self.assertEqual((self.work / "doc.txt").read_text(), "HEADER-FIXED\n\nbody1\nbody2\n")
+        self.assertEqual((self.work / "child-only.txt").read_text(), "mine\n")
+
+    def test_restack_fetches_origin_trunk_by_default_and_respects_no_fetch(self):
+        self.git("checkout", "-q", "-b", "wip/x")
+        self.commit("mine")
+        # 別 clone から origin/nightly を進める（self.work の origin/nightly は古いまま）
+        other = Path(self.tmp.name) / "other"
+        self.git("clone", "-q", "-b", "nightly", str(self.origin), str(other), cwd=Path(self.tmp.name))
+        (other / "upstream.txt").write_text("up\n")
+        self.git("add", "-A", cwd=other)
+        self.git("commit", "-q", "-m", "upstream", cwd=other)
+        self.git("push", "-q", "origin", "nightly", cwd=other)
+
+        self.step("restack", "--no-fetch")
+        self.assertFalse((self.work / "upstream.txt").exists(), "--no-fetch は手元の origin/nightly を使う")
+
+        self.step("restack")
+        self.assertTrue((self.work / "upstream.txt").exists(), "既定では origin/nightly を fetch してから載せ替える")
+        self.assertTrue((self.work / "mine.txt").exists())
+
+    def test_restack_runs_in_target_worktree_without_switching_lead(self):
+        self.git("checkout", "-q", "-b", "wip/parent")
+        self.commit("p1", "p1.txt")
+        self.commit("p2", "p2.txt")
+        wt_child = Path(self.tmp.name) / "wt-child"
+        self.git("worktree", "add", "-q", "-b", "wip/child", str(wt_child), "wip/parent")
+        (wt_child / "c1.txt").write_text("c1\n")
+        self.git("add", "-A", cwd=wt_child)
+        self.git("commit", "-q", "-m", "c1", cwd=wt_child)
+
+        # lead (self.work) は nightly に戻す
+        self.git("checkout", "-q", "nightly")
+        self._squash_merge_into_origin_nightly("wip/parent")
+        self.git("branch", "-q", "-D", "wip/parent")
+
+        # lead 上から slug 指定で restack
+        self.step("restack", "child")
+        self.assertEqual(self.branch(), "nightly", "lead の checkout は切り替えない")
+        count = int(self.git("rev-list", "--count", "origin/nightly..wip/child").stdout.strip())
+        self.assertEqual(count, 1)
+        self.assertTrue((wt_child / "c1.txt").exists())
+
+    def test_restack_refuses_dirty_unmounted_non_ancestor_from_and_hotfix(self):
+        # 1. 未 checkout ブランチは拒否
+        self.git("branch", "-q", "wip/unmounted")
+        res = self.step("restack", "unmounted", check=False)
+        self.assertNotEqual(res.returncode, 0)
+
+        # 2. dirty worktree は拒否
+        self.git("checkout", "-q", "-b", "wip/dirty")
+        self.commit("a")
+        (self.work / "dirty.txt").write_text("uncommitted\n")
+        res = self.step("restack", check=False)
+        self.assertNotEqual(res.returncode, 0)
+        (self.work / "dirty.txt").unlink()
+
+        # 3. 祖先でない --from は拒否
+        self.git("checkout", "-q", "-b", "wip/other", "nightly")
+        self.commit("unrelated")
+        unrelated_sha = self.git("rev-parse", "HEAD").stdout.strip()
+        self.git("checkout", "-q", "wip/dirty")
+        res = self.step("restack", "--from", unrelated_sha, check=False)
+        self.assertNotEqual(res.returncode, 0)
+
+        # 4. hotfix/ は --onto 無しでは拒否（main 起点なので nightly へ載せ替えない）
+        self.git("checkout", "-q", "-b", "hotfix/urgent", "main")
+        self.commit("hf")
+        res = self.step("restack", check=False)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertEqual(self.branch(), "hotfix/urgent")
+
+    def test_restack_handles_multi_level_stack_and_reports_conflict_guidance(self):
+        # 2段の親 (p1 -> p2) が順に squash merge された後の孫 (p3) も自動検出で載せ替わる
+        self.git("checkout", "-q", "-b", "wip/p1", "nightly")
+        self.commit("p1a", "s1.txt")
+        self.commit("p1b", "s1b.txt")
+
+        self.git("checkout", "-q", "-b", "wip/p2")
+        self.commit("p2a", "s2.txt")
+        self.commit("p2b", "s2b.txt")
+
+        self.git("checkout", "-q", "-b", "wip/p3")
+        self.commit("p3a", "s3.txt")
+
+        self._squash_merge_into_origin_nightly("wip/p1", message="squash p1")
+        # p2 を先に restack してから squash merge
+        self.git("checkout", "-q", "wip/p2")
+        self.step("restack")
+        self._squash_merge_into_origin_nightly("wip/p2", message="squash p2")
+
+        # p3 は p1 分岐前のまま残っていた状態から一発で origin/nightly へ restack
+        self.git("checkout", "-q", "wip/p3")
+        self.git("branch", "-q", "-D", "wip/p1", "wip/p2")
+        self.step("restack")
+        count = int(self.git("rev-list", "--count", "origin/nightly..wip/p3").stdout.strip())
+        self.assertEqual(count, 1, "孫自身の 1 commit だけが残る")
+        for f in ("s1.txt", "s1b.txt", "s2.txt", "s2b.txt", "s3.txt"):
+            self.assertTrue((self.work / f).exists(), f)
+
+        # 本物の競合が起きたら非 0 で止まり、rebase --abort の案内が出る
+        other = Path(self.tmp.name) / "conflict-origin"
+        self.git("clone", "-q", "-b", "nightly", str(self.origin), str(other), cwd=Path(self.tmp.name))
+        (other / "s3.txt").write_text("conflicting-upstream\n")
+        self.git("add", "-A", cwd=other)
+        self.git("commit", "-q", "-m", "conflict on trunk", cwd=other)
+        self.git("push", "-q", "origin", "nightly", cwd=other)
+
+        res = self.step("restack", check=False)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("rebase --abort", res.stderr)
+        self.git("rebase", "--abort")
 
 
 if __name__ == "__main__":
