@@ -3,7 +3,7 @@ name: codeflow
 description: Spark（想起）から Conception（構想）を経て GO で作業に切り替え、Spec / Design / Guide をコードと同じ PR で育てる開発フロー
 metadata:
   tags: "development, workflow, sdg, spark, conception, second-opinion"
-  version: "4.4.1"
+  version: "4.5.0"
 ---
 
 # Code Flow Skill
@@ -60,6 +60,8 @@ GO の瞬間にやることは二つ。
 ### Spec（What & Why）
 
 GO で合意した What と Why を `docs/spec/` に Draft で置く（骨格は `spec-design-guide`、ひな形は `sdg`）。種はアクションの成功基準と非対象。既存の spec の範囲内の変更なら新しく書かず、design の Related から既存の spec を指す。
+
+- **Spec-First Formal（不可逆な状態遷移の先行モデル化）** — 認可・課金・退会（Purge）・同期プロトコルなど、**不可逆な状態遷移やセキュリティ境界**を含む変更では、実装後に形式検証を後付けするのではなく、**Conception 〜 Spec の時点で 150〜200 行程度のコンパクトな Quint 状態機械モデル（`formal/quint/`）を先に書く**。守るべき不変条件と「どの設計規則を外すと反例（`Invariant violated`）が出るか」（比較モード）を実装前に固め、合意した遷移規則を Design / Implementation へ展開する（型とランナーは `formal-verification` スキル）。
 
 ### Design（How）
 
