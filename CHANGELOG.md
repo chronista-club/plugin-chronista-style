@@ -8,6 +8,17 @@
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-08
+
+### Added
+- hooks: Antigravity (`agy`) の `SessionStart`・`Stop` hook 契約に対応（`workspace_roots` からのリポジトリ解決、AGY `transcript.jsonl` 解析、違反時の `continue` 応答など）。
+- branch-step 1.2.0 / parallel-dev 0.2.6: Stacked PR の親ブランチ squash merge 後に子ブランチを `origin/nightly` へ自動載せ替えする `git restack`（`bin/git-restack`）を追加。
+- codeflow 4.5.0: 認可・課金・退会・同期など不可逆な状態遷移における `Spec-First Formal`（実装前のコンパクトな Quint 状態機械モデル化）の規律を追加。
+
+### Changed
+- chronista-style 6.2.0: 常駐指示書の正本を全エージェント共通の `AGENTS.md` 1 本に集約し、`CLAUDE.md` は `@AGENTS.md` で正本を参照する薄いラッパーとする標準形を明記。毎 PR の CI 文字数ブロッカー（Byte Budget）は置かず、オンデマンドで 1 秒未満で走る軽量セルフチェック（サイズ・ローカル参照パス実在確認）で健康を保つ方針を追加。
+- codeflow 4.6.0: `Learning` に `Prose Last`（散文追記は最終手段 — ① 型・所有・API → ② 既存 lint / 短い契約テスト → ③ 判断軸・安全柵のみ `AGENTS.md` に 1〜2 行）および節目のセルフチェック・過去セッション transcript 静的監査を明文化。
+
 ## [0.36.0] - 2026-11-17
 
 ### Changed
