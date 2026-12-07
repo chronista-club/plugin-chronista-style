@@ -41,3 +41,4 @@ branch-step のステージ（0 思いついた → 1 spike → 2 wip → 3 revi
 
 - 2026-10-30: Conception（mako「Implementation ってここでいいの？」「PR のあとってこと？」「Spec → Design → Implementation → Guide でもいいかもね」）と GO「今までの観点盛り込んで GO」を受けて Draft。codeflow / spec-design-guide / branch-step / chronista-style / README / design 02 を `wip/codeflow-steps` で同じ PR に。
 - 2026-10-30: PR #9 を squash merge（nightly `2db47ea`）。mako「マージして」。Status を Active に。
+- 2026-12-02: creo-memories Purge 完走の振り返り（`mem_1ChaZvDQXDZp6ZehQ6pViX`）を受け、認可・課金・退会など不可逆な状態遷移を含む変更では Conception 〜 Spec 時点で 150〜200 行の Quint 状態機械モデルを先行して書き不変条件を合意してから実装に展開する **Spec-First Formal** の規律を Spec に追加（codeflow 4.5.0）。

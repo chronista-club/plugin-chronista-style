@@ -4,7 +4,7 @@
 # bash なのは、git subcommand と pre-push hook に runtime 依存を持ち込まないため。
 set -euo pipefail
 
-# 入口は plugin の bin/（git-next / git-keep / git-drop / git-board / branch-step）。git は PATH 上の
+# 入口は plugin の bin/（git-next / git-keep / git-drop / git-board / git-restack / branch-step）。git は PATH 上の
 # `git-<name>` を外部 subcommand として実行する。旧 install が書いた `!` alias が残る repo では alias からも来る。
 # git は `!` alias の子に GIT_DIR / GIT_PREFIX / GIT_WORK_TREE 等を渡す。そのままだと別 worktree への
 # `git -C` や門のテストが作る一時 repo への git が、本物の repo を触る。ここで剥がす（作者情報や認証は残す）
@@ -28,6 +28,9 @@ branch-step — ステージ = prefix、slug は wip 以降不変
       --print-pr は gh を呼ばずコマンドを印字する（push と rename は行う）
   git keep [<slug>]      spike→exp（rename + 初 push）。育てる
   git drop [<slug>]      spike を削除。無言でよい
+  git restack [<slug>] [--from <old-base>] [--onto <ref>] [--no-fetch]
+      載せ替え: 親ブランチが trunk へ squash merge された後も含め、自分の差分だけを最新 trunk 上へ rebase する
+      既定は origin/<trunk> を fetch し、squash merge 済みの親区間を patch-id で自動検出する（--from で明示も可）
   git board              ステージごとの ref 一覧（committerdate 順）
   branch-step install [--local|--global] [--no-hook]
       この repo で branch-step を使う印（git config branch-step.enabled）と pre-push hook を入れる
@@ -266,6 +269,90 @@ cmd_board() {
     refs/remotes/origin/review refs/remotes/origin/wip refs/remotes/origin/exp
 }
 
+# merge_base..branch の先頭側に、既に onto 側へ squash merge された連続区間があればその末尾 SHA を返す。
+# git rebase 単体は 1 commit 単位の patch-id 一致しか飛ばせないため、2 commit 以上の親ブランチが
+# squash merge されると親の途中 commit で競合する。累積 diff (cur..cand) の patch-id を onto 側の各 commit と
+# 突き合わせることで、--from 無しでも親の終端（多段 stack も含む）を自動で見抜く。
+detect_squash_base() {
+  local onto="$1" branch="$2" mb cur trunk_pids advanced cand pid
+  mb="$(git merge-base "$onto" "$branch")"
+  if [ "$mb" = "$(git rev-parse "$onto^{commit}")" ] || [ "$mb" = "$(git rev-parse "$branch^{commit}")" ]; then
+    echo "$mb"; return
+  fi
+  trunk_pids="$(git rev-list --no-merges "$mb..$onto" | git diff-tree --stdin -p | git patch-id --stable | awk '{print $1}' || true)"
+  if [ -z "$trunk_pids" ]; then
+    echo "$mb"; return
+  fi
+  cur="$mb"
+  while :; do
+    advanced=0
+    for cand in $(git rev-list --first-parent "$cur..$branch"); do
+      pid="$(git diff "$cur" "$cand" | git patch-id --stable | awk '{print $1}' || true)"
+      if [ -n "$pid" ] && grep -Fxq "$pid" <<<"$trunk_pids"; then
+        cur="$cand"
+        advanced=1
+        break
+      fi
+    done
+    [ "$advanced" -eq 1 ] || break
+  done
+  echo "$cur"
+}
+
+cmd_restack() {
+  local slug="" from="" onto="" no_fetch=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --from) need_value "$@"; from="$2"; shift 2 ;;
+      --onto) need_value "$@"; onto="$2"; shift 2 ;;
+      --no-fetch) no_fetch=1; shift ;;
+      -*) die "不明なオプション: $1" ;;
+      *) [ -z "$slug" ] || die "引数が多すぎます: $1"; slug="$1"; shift ;;
+    esac
+  done
+  local branch stage wt t onto_sha old_base count
+  branch="$(resolve "$slug")"
+  stage="${branch%%/*}"
+  if [ "$stage" = hotfix ] && [ -z "$onto" ]; then
+    die "$branch は main 起点の一列です。載せ替えるなら --onto origin/main を明示してください"
+  fi
+  wt="$(worktree_of "$branch")"
+  [ -n "$wt" ] || die "$branch はどの worktree にも checkout されていません。checkout してから（rebase はその作業ツリーで走る）"
+  [ -z "$(git -C "$wt" status --porcelain)" ] || die "$wt に未 commit の変更があります。commit か stash してから"
+  if [ -d "$(git -C "$wt" rev-parse --git-path rebase-merge)" ] || [ -d "$(git -C "$wt" rev-parse --git-path rebase-apply)" ]; then
+    die "$wt で既に rebase が進行中です（git -C $wt rebase --continue または --abort）"
+  fi
+  if [ -z "$onto" ]; then
+    t="$(trunk)"
+    if [ "$no_fetch" -eq 0 ] && git remote get-url origin >/dev/null 2>&1; then
+      git fetch --quiet origin "$t" || die "origin/$t の fetch に失敗しました（手元の ref で進めるなら --no-fetch）"
+    fi
+    onto="$(trunk_ref)"
+  else
+    git rev-parse --verify --quiet "$onto^{commit}" >/dev/null || die "--onto '$onto' が見つかりません"
+  fi
+  onto_sha="$(git rev-parse "$onto^{commit}")"
+  if [ -n "$from" ]; then
+    git rev-parse --verify --quiet "$from^{commit}" >/dev/null || die "--from '$from' が見つかりません"
+    git merge-base --is-ancestor "$from" "$branch" || die "--from '$from' は $branch の祖先ではありません"
+    old_base="$(git rev-parse "$from^{commit}")"
+  else
+    old_base="$(detect_squash_base "$onto" "$branch")"
+  fi
+  if [ "$(git merge-base "$onto" "$branch")" = "$onto_sha" ] && [ "$old_base" = "$onto_sha" ]; then
+    note "$branch は既に $onto の上にあります"
+    return
+  fi
+  count="$(git rev-list --count "$old_base..$branch")"
+  note "$branch: $count commit(s) を $onto の上へ載せ替え（旧 base: ${old_base:0:7}）@ $wt"
+  if ! (cd "$wt" && git rebase --quiet --onto "$onto" "$old_base"); then
+    die "rebase で競合しました。解消して git -C $wt rebase --continue（戻すなら git -C $wt rebase --abort）"
+  fi
+  if [ "$stage" = review ] && remote_has "$branch"; then
+    note "テスト確認後、PR ブランチを更新するなら: git -C $wt push --force-with-lease"
+  fi
+}
+
 cmd_install() {
   local scope="--local" no_hook=0 hooks_dir hook
   while [ $# -gt 0 ]; do
@@ -301,7 +388,8 @@ case "${1:-}" in
   keep) shift; require_installed; cmd_keep "$@" ;;
   drop) shift; require_installed; cmd_drop "$@" ;;
   board) shift; require_installed; cmd_board "$@" ;;
+  restack) shift; require_installed; cmd_restack "$@" ;;
   install) shift; cmd_install "$@" ;;
   ""|-h|--help) usage ;;
-  *) die "不明なコマンド: $1（next / keep / drop / board / install）" ;;
+  *) die "不明なコマンド: $1（next / keep / drop / restack / board / install）" ;;
 esac
