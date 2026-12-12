@@ -1,10 +1,10 @@
 ---
 name: branch-step
-description: ブランチ名は「今どのステージにいるか」だけを語る。ステージ = prefix（spike / exp / wip / review）、slug は wip 以降不変。git next / keep / drop / restack でステージを進め・載せ替え、spike はローカル専用。ブランチを切る・進める・PR を開く・畳むとき、ブランチ名で迷ったときに使う。
+description: ブランチ名は「今どのステージにいるか」だけを語る。ステージ = prefix（spike / exp / wip / review）、slug は wip 以降不変。git next / keep / drop / restack / sweep でステージを進め・載せ替え・回収し、spike はローカル専用。ブランチを切る・進める・PR を開く・畳むとき、ブランチ名で迷ったときに使う。
 metadata:
-  version: "1.2.0"
+  version: "1.3.0"
   tags: "git, branch, workflow, parallel-dev, kanban"
-  source: "mem_1CfZvzMGQyyyQJLqyZMyR8 (設計と裁定), mem_1CfZz3aDDKfmVm7uRs6w9Z (図), mem_1ChaZvsLJYyCFvuyFAMCB9 (restack)"
+  source: "mem_1CfZvzMGQyyyQJLqyZMyR8 (設計と裁定), mem_1CfZz3aDDKfmVm7uRs6w9Z (図), mem_1ChaZvsLJYyCFvuyFAMCB9 (restack), mem_1Chw6agX3xjHVDdRndQ7Lm (sweep)"
 ---
 
 # Branch Step — ステージ = prefix、slug は wip 以降不変
@@ -21,7 +21,7 @@ metadata:
 | 1 | 探っている。捨ててよい | `spike/<slug>` | ブランチ（**ローカル専用**） |
 | 2 | 作っている | `wip/<slug>` | ブランチ |
 | 3 | 見せている。PR が開いている | `review/<slug>` | ブランチ + PR |
-| 4 | nightly に積まれた | ブランチは消える | nightly（`git branch --contains`）。`gh pr merge --squash --delete-branch` → worktree を畳む → `git worktree prune` |
+| 4 | nightly に積まれた | ブランチは消える | nightly（`git branch --contains`）。`gh pr merge --squash --delete-branch` → `git sweep --apply` で worktree と残骸ブランチを回収 |
 | 5 | main に出た | `vX.Y.Z` | main + tag（`git describe`）。nightly → main は `release` スキル（merge commit `--no-ff`）。**release は trunk を checkout している lead で行う**。lane からは出さない |
 | 6 | 学びを残した | ブランチなし | memory |
 
@@ -32,13 +32,14 @@ slug はアクションの Branch slug と同じ（`[a-z0-9-]+`、完全一致�
 slug が不変なのは `wip/` 以降。`spike/` の名前は仮で、GO で `wip/` にするとき実装内容に合わなければ適切な slug に付け替える（spike はローカル専用なので `git branch -m spike/<old> wip/<new>` で済む。worktree があれば `git worktree move`）。アクションの Meta に書く slug もこの時点で決める。stack 形（`<stage>/<epic>/<part>`）は未決なので script は扱わない。
 起点は全列 nightly なので名前に載せない。type（feat / fix）は commit message の仕事で、ブランチ名には載せない。
 
-## 操作は四つ
+## 操作は五つ
 
 ```bash
 git next [<slug>] [--memory mem_xxx] [--title "…"] [--no-pr] [--print-pr]
 git keep [<slug>]
 git drop [<slug>]
 git restack [<slug>] [--from <old-base>] [--onto <ref>] [--no-fetch]
+git sweep [--apply] [--days <N>] [--all-spikes] [--no-fetch] [--json]
 git board
 ```
 
@@ -51,6 +52,8 @@ git board
 - **`git drop`**: `spike/` を削除。無言でよい。`wip/` 以降は消さない。未 commit の変更があれば止まる（捨てるなら stash、残すなら commit して `git keep`）
 - **`git restack` = 最新 trunk 上への載せ替え**（Stacked PR の親 squash merge 後、および通常の trunk 追従）。既定で `origin/<trunk>` を fetch し、そのブランチが checkout されている worktree の中で `git rebase --onto <onto> <old-base>` を走らせる（lead の checkout は切り替えない）。
   親ブランチが 2 commit 以上あって `gh pr merge --squash` で 1 commit に潰れていても、累積 diff の `git patch-id --stable` を trunk 側の各 commit と突き合わせることで squash 済みの親区間（多段 stack も含む）を自動で見抜き、自分の差分だけを載せ替える。親ブランチ側に分岐後のレビュー修正が入って patch-id が変わったときは `--from <旧base>` で明示できる。push は自動では行わない（`review/` ならテスト確認後に `git push --force-with-lease`）
+- **`git sweep` = 完了ブランチ・期限切れ spike・worktree の安全回収**。既定は **dry-run**（一覧表示のみで消さない）。`--apply` を付けたときだけ削除と `git worktree prune` を実行する。
+  対象は「trunk にマージ済み / squash マージ済みの `review/*`・`wip/*`」「remote 消失済み（`[gone]`）の `review/*`」「`--days <N>`（既定 30 日）以上前の `spike/*`（`--all-spikes` で全 spike）」と、それらに紐づく clean な linked worktree。`exp/*`・`hotfix/*`・未 commit 変更のある dirty worktree・現在自分がいる linked worktree は常に保護してスキップする。`--json` で構造化出力でき、VP 等の横断ビューからそのまま呼んで描ける
 - slug を省くと今いるブランチ。trunk 上や別のブランチからは slug を指定する。`git drop` を linked worktree の中で使うと、その worktree は detached になる（あとで `git worktree remove`）
 
 ### wip → review の門
@@ -97,13 +100,14 @@ branch-step install --no-hook
 git board
 ```
 
-`git for-each-ref` をステージの列で並べるだけ。`origin/review/*` = レビュー担当の受信箱、`wip/*` で committerdate が古いもの = 停滞、`spike/*` は月次で気兼ねなく消す（`exp/*` は対象外）:
+`git for-each-ref` をステージの列で並べるだけ。`origin/review/*` = レビュー担当の受信箱、`wip/*` で committerdate が古いもの = 停滞、`spike/*` やマージ済み `review/*` の回収は `git sweep`（`exp/*` は対象外）:
 
 ```bash
-git for-each-ref --format='%(refname:short)' refs/heads/spike/ | xargs -r git branch -D
+git sweep              # 回収候補の下見（dry-run）
+git sweep --apply      # clean な worktree ごと安全回収
 ```
 
-`git push --all` は spike が 1 本でもあると hook が push 全体を止める。押すならブランチを指定する。VP はこの一覧を描くだけ。
+`git push --all` は spike が 1 本でもあると hook が push 全体を止める。押すならブランチを指定する。VP は `git board` / `git sweep --json` の結果を描くだけ。
 
 ## やらないこと
 

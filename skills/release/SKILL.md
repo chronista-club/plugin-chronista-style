@@ -2,7 +2,7 @@
 name: release
 description: リリースの共通手順 — バージョンの検出・CHANGELOG・release commit・nightly → main・tag・GitHub Release。後工程（CI / publish / 署名 / 配置）はプロジェクト側に委譲
 metadata:
-  version: "1.0.4"
+  version: "1.1.0"
 ---
 
 # Release
@@ -23,6 +23,7 @@ metadata:
 - **前提（worktree）**: `git worktree list --porcelain` で、trunk と main を**どの worktree が checkout しているか**を見る。**今いる worktree が trunk を持っていなければ止まる** — 「release は trunk を checkout している worktree（lead）で行う」と案内して終える。lane（linked worktree）から trunk を動かそうとすると、lead が持つブランチの checkout を git が拒む（二重 checkout）。詰まった時に **`core.bare` を触る / `--ignore-other-worktrees` / `--force` / `git worktree remove` を回避に使わない**（共有 config の `core.bare = true` は lead の作業ツリーを取り残し、status / diff / pull が全部壊れる）。lane から trunk を動かす慣習そのものを止める
 - **直前のリリース**: `git tag --sort=-creatordate | head -1`、差分は `git log <tag>..HEAD --oneline`。release commit の流儀も直前のものに合わせる（`release: vX.Y.Z — 要約` が既定。`chore(release): X.Y.Z — 要約` の流儀ならそれに）
 - **CI の起点**: `.github/workflows/*.yml` の `on:` を読む。`tags: ['v*']` があれば tag の push が後工程を起動する。`branches: [main]` で tag を打つ workflow（`release-tag.yml` 等）があれば **自分では tag を打たない**
+- **衛生チェック（Read-only・非ブロッキング）**: `repo-hygiene`（本プラグインの `bin/repo-hygiene`）が利用可能なら実行し、放置 `Draft`・Status 逸脱・参照切れ・repo 内一時物・規約外 worktree があれば、ステップ 2 の確認提示に 1 行で添える（リリース自体は止めず、今直すか別アクションにするかを判断材料として渡す）
 - **後工程の有無**: 下記「後工程の検出」
 
 ### 2. バージョンを決め、一度だけ確認する

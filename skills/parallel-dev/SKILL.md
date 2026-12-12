@@ -2,7 +2,7 @@
 name: parallel-dev
 description: 並列開発の作業単位を決めるとき、スコープが混ざったとき、worktree / VP lane / stacked PR のどれを使うか迷ったときに使用。「隔離・出荷」2層モデルで道具を選ぶ判断スキル。
 metadata:
-  version: "0.2.6"
+  version: "0.3.0"
   tags: "parallel, worktree, vantage-point, stacked-pr, workflow"
 ---
 
@@ -25,12 +25,19 @@ metadata:
 worktree は「作業ディレクトリごと分ける」ので、隔離は構造的に保証される。
 1つの作業コピーに複数スコープを同居させる方式は、テストが混合状態に対して走るため採らない。
 
-ブランチの名前は隔離の道具に依らず同じ: `<stage>/<slug>`（`spike/` `wip/` `review/`）。session worktree でも VP lane でもブランチは `wip/<slug>`、ディレクトリ名も slug。ステージの意味と `git next` / `keep` / `drop` / `restack` は `branch-step`。
+ブランチの名前は隔離の道具に依らず同じ: `<stage>/<slug>`（`spike/` `wip/` `review/`）。session worktree でも VP lane でもブランチは `wip/<slug>`、ディレクトリ名も slug。ステージの意味と `git next` / `keep` / `drop` / `restack` / `sweep` は `branch-step`。
+
+## 物理配置の規約（`~/repos/` を汚さない）
+
+- **`~/repos/` 直下には repo の本体だけを置く**。隣接ディレクトリに `*-wt` / `*-worktrees` / `*--<slug>` を生やさない
+- **VP あり環境**: 小タスク（agent spawn を伴わない軽量 worktree）も大タスク（VP lane）も、物理的な箱は **`<repo>/.vp/lanes/<slug>`** に一本化する（`.vp/` は `lanes/` と `sub-files.kdl` のみに保つ）
+- **非 VP 環境**: フォールバックは **`<repo>/.worktrees/<slug>`**（gitignore 済み）の 1 箇所に固定する
+- 検証ログ・スクショ・計測出力などの揮発物は repo の外（VP 環境は `~/.local/state/vp/scratch/<repo>/`、非 VP は `/tmp/<repo>/`）に逃がす
 
 ## 判断ルール
 
 1. **小タスク（1セッションで完結）**
-   → session worktree（Claude Code では利用可能なら `EnterWorktree`、Codex では提供されている worktree 機能か `git worktree add`）。lane には紐づけない。
+   → 軽量 worktree（VP あり環境なら `git worktree add -b wip/<slug> .vp/lanes/<slug> origin/nightly` 等で `.vp/lanes/<slug>` に置く。非 VP 環境は `.worktrees/<slug>`）。agent spawn はしない。
 
 2. **大タスク（並列 orchestration・独立したビルド/テストが必要）**
    → 最初から VP lane（`vp flow handoff <name> --task-spec <file|->`）。
@@ -53,5 +60,4 @@ worktree は「作業ディレクトリごと分ける」ので、隔離は構�
 - ❌ 大タスクを単一作業コピーで並列化する（実行隔離がない）
 - ❌ 1つの作業コピーに複数スコープを同居させ、そこでのテスト結果を
   スコープ単体の正しさの根拠にする（単体の保証は worktree か CI の per-PR ビルドで取る）
-- ❌ worktree を切ったまま放置して乱立させる（作業コピーと build の成果物が増え、どれが生きているか
-  分からなくなる。完了したら畳む）
+- ❌ worktree を切ったまま放置して乱立させる、または `~/repos/` 直下に `*-wt` / `--slug` を生やす（作業コピーと build の成果物が増え、どれが生きているか分からなくなる。完了したら `git sweep --apply` で畳む）

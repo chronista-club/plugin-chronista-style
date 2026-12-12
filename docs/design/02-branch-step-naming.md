@@ -1,6 +1,6 @@
 # 02. ブランチのステージ — ステージ = prefix、slug は wip 以降不変
 
-> **Status**: Draft
+> **Status**: Active
 > **Related**: `mem_1CfZvzMGQyyyQJLqyZMyR8`（Conception と裁定の原文）、`mem_1CfZz3aDDKfmVm7uRs6w9Z`（Mermaid 図 5 枚）、`mem_1Cfa1hzGjo7uen8XuchVQg`（起票）
 > **対象**: `skills/branch-step/`, `skills/chronista-style/SKILL.md`（ブランチ運用）, `skills/parallel-dev/SKILL.md`, `skills/codeflow/SKILL.md`, `tests/test_branch_step.py`
 
@@ -59,6 +59,7 @@ nightly 宛て PR の merge は **squash**（裁定 2026-10-01）。`train/` の
 | `git keep` | `spike/` → `exp/` | rename → 初 push（spike の ref は hook が拒否するので rename が先。push に失敗したら名前を戻す） |
 | `git drop` | `spike/` → 削除 | 未 commit があれば止まる。checkout 中なら trunk へ移ってから `branch -D`。trunk が別 worktree で使われていれば detached にする |
 | `git restack [--from <old-base>] [--onto <ref>] [--no-fetch]` | ステージ不変（履歴を最新 trunk 上へ） | 既定で `origin/<trunk>` を fetch し、ブランチの worktree 内で `git rebase --onto <onto> <old-base>`。`--from` 省略時は累積 diff の `patch-id` で squash merge 済みの親区間を自動検出。push は行わない |
+| `git sweep [--apply] [--days <N>] [--all-spikes] [--no-fetch] [--json]` | 完了ブランチ・期限切れ spike → 削除 | 既定は dry-run。`--apply` で trunk にマージ / squash マージ済みの `review/*`・`wip/*`、remote 消失済み `review/*`、`--days`（既定 30 日）超過の `spike/*` と clean な linked worktree を削除し `git worktree prune`。`exp/*`・`hotfix/*`・dirty worktree・現在の linked worktree は常に保護 |
 
 trunk は `refs/heads/nightly` か `refs/remotes/origin/nightly` があれば nightly、どちらも無ければ main。比較（merge-base、PR 本文）には origin 側の ref を優先する。clone 直後で local に nightly が無くても main 宛てにならない。
 
@@ -122,3 +123,4 @@ trunk は `refs/heads/nightly` か `refs/remotes/origin/nightly` があれば ni
 - 2026-11-16: Codex での実測（Hub lead の session、vantage-point の codex-bin lane の chat と console、Codex CLI 0.167.1）で、PATH に plugin を含む要素は無かった。`.codex-plugin/plugin.json` に `bin/` や PATH の宣言は無く、公開の資料でも自動で PATH に載せる仕組みは確認できなかった。mako「OK。いいと思う。」— Codex など `bin/` を PATH に足さない環境では、agent が SKILL.md の場所から root を求めて命令ごとに前置する。`install --alias`（バージョン入りのパスを指す alias を書く逃げ道）は、使う場面が無くなったので入れる前に外した
 - 2026-11-16: codex-bin lane の Codex が改訂後の SKILL を読んで `git board` を呼ぶ確認で、前置なしの `git board` も exit 0 だった。旧 alias（`~/.claude/…/0.35.0` を指す）が残っていて、Codex でも古いバージョンが動いたため。「止まって気づく」ではなく「古いものが黙って動く」になるので、`bin/` 経由で一度動いたら旧 alias を外して印に置き換えるようにした。SKILL の「2 つ上」は file 起点か directory 起点かが曖昧という指摘で「SKILL.md があるディレクトリの ../..」に直した
 - 2026-12-02: creo-memories Purge 完走の振り返り（`mem_1ChaZvsLJYyCFvuyFAMCB9`）を受け、Stacked PR の親ブランチが trunk へ squash merge された後に自分の差分だけを最新 trunk 上へ載せ替える `git restack`（`bin/git-restack`）を追加。累積 diff の `patch-id` による自動検出と `--from` 明示の両対応。1.2.0
+- 2026-12-12: リポジトリデータ整理整頓の裁定（`mem_1Chw6agX3xjHVDdRndQ7Lm`）を受け、マージ済み `review/*`・`wip/*`、remote 消失済み `review/*`、期限切れ `spike/*`、clean な linked worktree を安全回収する `git sweep`（`bin/git-sweep`、既定 dry-run・`--apply`・`--json`）を追加。Status を `Active` へ昇格。1.3.0
