@@ -8,6 +8,19 @@
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-12
+
+### Added
+- branch-step 1.3.0: マージ済み・squash マージ済みの `review/*`・`wip/*`、remote 消失済み `review/*`、期限切れ `spike/*`（既定 30 日、`--all-spikes` 対応）と clean な linked worktree を安全回収する `git sweep`（`bin/git-sweep`、既定 dry-run・`--apply`・`--json`、`exp/*`・`hotfix/*`・dirty worktree は常に保護）を追加。
+- `bin/repo-hygiene`: Living Doc（`Draft | Active` の 2 値・アーカイブ不在）・`対象:` / `AGENTS.md` 参照切れ・repo 内一時物（`.vp/` 汚染・未追跡ログ）・worktree 配置（2B）を 1 秒未満で検査する Read-only 診断（Ruby 2.6+、`--json` / `--strict` 対応）を追加。
+- `docs/design/07-repo-hygiene.md`: リポジトリ整理整頓の設計と `chronista-style` / `vantage-point` / `creo-memories` 責務境界を記載。
+
+### Changed
+- spec-design-guide 3.0.0 / sdg 1.1.0 / codeflow 4.7.0: 真の Living Documentation へ刷新。working tree の `docs/` には現役の鏡（`Draft | Active` の 2 値）のみを置き、アーカイブ（`Deprecated` / `docs/archive/`）は main レポに残さず `git rm` で削除し、古い情報は git のコミットログと creo-memories から辿る方針へ統一（削除済み連番は永久欠番）。
+- chronista-style 6.3.0 / parallel-dev 0.3.0: 1A（ログ・スクショ等の揮発物は repo 外へ: VP 環境は `~/.local/state/vp/scratch/<repo>/`、非 VP は `/tmp/<repo>/`）および 2B（`~/repos/` 直下は repo 本体のみ、worktree は VP あり `.vp/lanes/<slug>` / 非 VP `.worktrees/<slug>` へ統一）を明文化。
+- release 1.1.0: ステップ 1 の現在地確認に非ブロッキングの Read-only 衛生チェック（`repo-hygiene`）を追加。
+- `docs/design/02-branch-step-naming.md`: Status を `Active` へ昇格し `git sweep` を追記。
+
 ## [0.37.0] - 2026-12-08
 
 ### Added

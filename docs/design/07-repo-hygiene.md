@@ -42,3 +42,4 @@
 ## Status log
 
 - 2026-12-12: Conception 裁定（`mem_1Chw6agX3xjHVDdRndQ7Lm`）に基づき作成・実装。`git sweep` と `repo-hygiene` を TDD で追加し、関連スキル 7 本を刷新。
+- 2026-12-12: v0.38.0 出荷。
