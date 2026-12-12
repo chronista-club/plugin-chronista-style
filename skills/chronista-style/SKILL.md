@@ -2,7 +2,7 @@
 name: chronista-style
 description: Chronista として活動するスキルセットの入口。North Star・設計哲学・基本姿勢・プロジェクト管理の規約を定義し、各スキルへ routing する。
 metadata:
-  version: "6.2.0"
+  version: "6.3.0"
   tags: "chronista, development, workflow, memory"
 ---
 
@@ -21,7 +21,7 @@ chronista-style (このスキル)
 ├── creo-memories        【最優先】永続記憶
 ├── codeflow             開発フロー（Spark → Conception → GO → …）
 ├── parallel-dev         並列開発の道具選び（隔離・出荷の 2 層）
-├── branch-step          ブランチのステージ（spike / wip / review）と git next / keep / drop
+├── branch-step          ブランチのステージ（spike / wip / review）と git next / keep / drop / restack / sweep
 ├── spec-design-guide    spec / design / guide と Living Documentation
 ├── tdd                  テスト駆動開発【規律】
 ├── systematic-debugging 体系的デバッグ【規律】
@@ -164,8 +164,11 @@ Context Engine の記憶コンテキストが実際に届いていれば活用�
 ### ファイル配置と常駐指示書の考え方
 
 - **常駐指示書は `AGENTS.md` を単一正本（軸）とする**: 開発規約・アーキテクチャ・検証コマンドは全エージェント共通の `AGENTS.md` 1 本に集約し、`CLAUDE.md` は `@AGENTS.md` で正本を参照する薄いラッパーとする（共通情報を 2 ファイルに二重管理しない）。環境固有の設定は `.claude/` や `.codex/`、共有スキルは `.agents/skills/`（プラグイン同梱は直下の `skills/`）に配置する
-- **常駐テキストは筋肉だけに保つ**: コードや型を見れば分かる再記述は置かず、機械強制できる規約は型・既存 lint・短い契約テストへ移し、`AGENTS.md` には判断軸と高被害の安全柵だけを短く残す。毎 PR の CI で文字数制限（Byte Budget）をかけて開発の初速や並列 lane を止めず、オンデマンドで 1 秒未満で走る軽量セルフチェック（サイズ・ローカル参照パス/タスク名の実在確認）で健康を保つ
-- プロジェクトの公式文書・ユーザドキュメントは、`docs/`の中に配置します
+- **常駐テキストは筋肉だけに保つ**: コードや型を見れば分かる再記述は置かず、機械強制できる規約は型・既存 lint・短い契約テストへ移し、`AGENTS.md` には判断軸と高被害の安全柵だけを短く残す。毎 PR の CI で文字数制限（Byte Budget）をかけて開発の初速や並列 lane を止めず、オンデマンドで 1 秒未満で走る軽量セルフチェック（`repo-hygiene`: サイズ・ローカル参照パス実在・Living Doc 鮮度・配置汚染）で健康を保つ
+- **プロジェクトの公式文書は `docs/` に「今生きている鏡（`Draft | Active`）」だけを置く**: アーカイブ（`Deprecated` / `docs/archive/`）は main レポに残さず `git rm` で消し、古い情報は git のコミットログと creo-memories（Why）から辿る（詳細は `spec-design-guide`）
+- **揮発物は repo の外へ、作業場（worktree）は 1 箇所へ**:
+  - 検証ログ・スクショ・計測結果・一時メモは **repo 外が原則**（VP 環境は `~/.local/state/vp/scratch/<repo>/`、非 VP 環境は `/tmp/<repo>/`）。repo 内や `.vp/` 直下に一時ファイルを置かない
+  - **`~/repos/` 直下には repo 本体だけを置く**。worktree は VP 環境なら `<repo>/.vp/lanes/<slug>` に一本化し、非 VP 環境のフォールバックは `<repo>/.worktrees/<slug>` とする（`parallel-dev`）
 
 ---
 
@@ -184,7 +187,7 @@ memory ─思いつき─▶ spike/x ─GO─▶ wip/x ─検証 green─▶ rev
 
 - ブランチの名前は **`<stage>/<slug>`**。ステージ = prefix（`spike/` `wip/` `review/`、別列 `exp/`、例外 `hotfix/`）、slug は wip 以降不変（spike の名前は仮。GO で実装内容に合わせる）。ステージが進んだら rename する（`git next`）。ステージの意味と操作の本体は `branch-step`
 - 日々の PR は **nightly 宛て**。`git next` が `review/` に入る時に `--base nightly` で開く。手で開くなら `gh pr create --base nightly`
-- nightly 宛て PR の merge は **squash**: `gh pr merge --squash --delete-branch`。その worktree を畳み、`git worktree prune`。締めにアクションを `complete_todo` で閉じる
+- nightly 宛て PR の merge は **squash**: `gh pr merge --squash --delete-branch`。その worktree を畳み、`git sweep --apply`（または `git worktree remove` + `git worktree prune`）で残骸を回収する。締めにアクションを `complete_todo` で閉じる
 - リリースは `release` スキル。nightly → main は **merge commit**（squash すると履歴が発散し、次回リリースで全面コンフリクトする）、main で tag
 - `hotfix/<slug>` だけ main 起点。main へ PR、tag、main を nightly へ back-merge
 

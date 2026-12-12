@@ -25,7 +25,7 @@ Claude Code / Codex で共通の `skills/` を使う。導入・更新・MCP 接
 | `chronista-style` | 入口 | North Star・設計哲学・基本姿勢・プロジェクト管理の規約。各スキルへ routing する |
 | `codeflow` | プロセス | Spark（想起）→ Conception（構想）→ GO で作業に切り替え、Spec / Design / Guide をコードと同じ PR で育てる開発フロー |
 | `parallel-dev` | プロセス | 並列開発の道具選び。「隔離・出荷」2 層モデルで worktree / VP lane / stacked PR を判断 |
-| `branch-step` | プロセス | ブランチのステージ。`<stage>/<slug>`（spike / wip / review）を `git next` / `keep` / `drop` で進める。spike はローカル専用 |
+| `branch-step` | プロセス | ブランチのステージ。`<stage>/<slug>`（spike / wip / review）を `git next` / `keep` / `drop` / `restack` / `sweep` で進める・回収する。spike はローカル専用 |
 | `spec-design-guide` | 文書 | spec（What & Why）・design（How）・guide（Usage）を `docs/` に書き、コードと同じ PR で育てる |
 | `tdd` | 規律 | テストファーストで実装する RED-GREEN-REFACTOR サイクル |
 | `systematic-debugging` | 規律 | 根本原因を特定してから修正する 4 ステップデバッグ |
@@ -58,6 +58,11 @@ Spark（想起、どちらからでも）→ Conception（構想: 調べる・�
 
 - **SessionStart**: git コンテキストと Atlas 候補、規律エッセンスを注入
 - **Stop**: `fabrication_tripwire.rb` — 観測していないツール出力を最終メッセージに書いたら差し戻す（fail-open、同一ターンの差し戻しは一回まで）
+
+## CLI ツール（`bin/`）
+
+- **`git next` / `keep` / `drop` / `restack` / `sweep` / `board` / `branch-step`**: `branch-step` 運用の git サブコマンド群（bash、runtime 依存なし）
+- **`repo-hygiene`**: Living Doc（`Draft | Active`・アーカイブ不在）・参照切れ・repo 内一時物・worktree 配置を 1 秒未満で検査する Read-only 診断（Ruby 2.6+、`--json` / `--strict` 対応）
 
 hooks は ruby（2.6 以上。macOS の system ruby でよい）と git が必要。失敗してもセッションは止めないが黙らない — session-start は `systemMessage`、tripwire は hook error 通知で知らせる（design 06）。Codex では hook 定義の信頼設定も必要。
 

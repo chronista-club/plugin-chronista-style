@@ -4,7 +4,7 @@
 # bash なのは、git subcommand と pre-push hook に runtime 依存を持ち込まないため。
 set -euo pipefail
 
-# 入口は plugin の bin/（git-next / git-keep / git-drop / git-board / git-restack / branch-step）。git は PATH 上の
+# 入口は plugin の bin/（git-next / git-keep / git-drop / git-board / git-restack / git-sweep / branch-step）。git は PATH 上の
 # `git-<name>` を外部 subcommand として実行する。旧 install が書いた `!` alias が残る repo では alias からも来る。
 # git は `!` alias の子に GIT_DIR / GIT_PREFIX / GIT_WORK_TREE 等を渡す。そのままだと別 worktree への
 # `git -C` や門のテストが作る一時 repo への git が、本物の repo を触る。ここで剥がす（作者情報や認証は残す）
@@ -32,6 +32,9 @@ branch-step — ステージ = prefix、slug は wip 以降不変
       載せ替え: 親ブランチが trunk へ squash merge された後も含め、自分の差分だけを最新 trunk 上へ rebase する
       既定は origin/<trunk> を fetch し、squash merge 済みの親区間を patch-id で自動検出する（--from で明示も可）
   git board              ステージごとの ref 一覧（committerdate 順）
+  git sweep [--apply] [--days <N>] [--all-spikes] [--no-fetch] [--json]
+      回収: マージ済み review/wip、remote 消失済み review、期限切れ spike（既定 30 日）と clean な worktree を畳む
+      既定は dry-run（一覧のみ）。--apply で削除と git worktree prune を実行。exp/・hotfix/・dirty worktree は常に保護
   branch-step install [--local|--global] [--no-hook]
       この repo で branch-step を使う印（git config branch-step.enabled）と pre-push hook を入れる
       既定は今の repo だけ。既存の別 pre-push があれば hook は入れずに案内だけ（exit 0）。--no-hook で印だけ
@@ -353,6 +356,164 @@ cmd_restack() {
   fi
 }
 
+# メイン worktree のパス（git worktree list --porcelain の先頭）
+main_worktree() {
+  git worktree list --porcelain | awk '/^worktree /{print substr($0, 10); exit}'
+}
+
+json_escape() {
+  local s="$1"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/\\r}"
+  s="${s//$'\t'/\\t}"
+  printf '%s' "$s"
+}
+
+cmd_sweep() {
+  local apply=0 days=30 all_spikes=0 no_fetch=0 json_out=0
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --apply) apply=1; shift ;;
+      --days) need_value "$@"; days="$2"; shift 2 ;;
+      --all-spikes) all_spikes=1; shift ;;
+      --no-fetch) no_fetch=1; shift ;;
+      --json) json_out=1; shift ;;
+      -*) die "不明なオプション: $1" ;;
+      *) die "sweep は位置引数を取りません: $1" ;;
+    esac
+  done
+  [[ "$days" =~ ^[0-9]+$ ]] || die "--days は 0 以上の整数を指定してください: $days"
+
+  local t tref now cutoff main_wt cur_pwd
+  if [ "$no_fetch" -eq 0 ] && git remote get-url origin >/dev/null 2>&1; then
+    git fetch --quiet --prune origin || die "origin の fetch --prune に失敗しました（手元の ref で進めるなら --no-fetch）"
+  fi
+  t="$(trunk)"
+  tref="$(trunk_ref)"
+  now="$(date +%s)"
+  cutoff=$((now - days * 86400))
+  main_wt="$(main_worktree)"
+  cur_pwd="$(pwd -P)"
+
+  local -a cand_branches=() cand_reasons=() cand_wts=()
+  local -a skip_branches=() skip_reasons=() skip_wts=()
+
+  local line b ts track stage reason wt wt_real
+  while IFS='|' read -r b ts track; do
+    [ -n "$b" ] || continue
+    stage="${b%%/*}"
+    reason=""
+    case "$stage" in
+      spike)
+        if [ "$all_spikes" -eq 1 ]; then
+          reason="spike(all)"
+        elif [ "${ts:-0}" -lt "$cutoff" ]; then
+          reason="spike(>${days}d)"
+        fi
+        ;;
+      review)
+        if git merge-base --is-ancestor "$b" "$tref" 2>/dev/null; then
+          reason="merged"
+        elif [ "$track" = "[gone]" ]; then
+          reason="remote-gone"
+        elif [ "$(detect_squash_base "$tref" "$b")" = "$(git rev-parse "$b^{commit}")" ]; then
+          reason="squash-merged"
+        fi
+        ;;
+      wip)
+        if git merge-base --is-ancestor "$b" "$tref" 2>/dev/null; then
+          reason="merged"
+        elif [ "$(detect_squash_base "$tref" "$b")" = "$(git rev-parse "$b^{commit}")" ]; then
+          reason="squash-merged"
+        fi
+        ;;
+    esac
+    [ -n "$reason" ] || continue
+
+    wt="$(worktree_of "$b")"
+    if [ -n "$wt" ] && [ -n "$(git -C "$wt" status --porcelain)" ]; then
+      skip_branches+=("$b")
+      skip_reasons+=("dirty-worktree")
+      skip_wts+=("$wt")
+      continue
+    fi
+    if [ -n "$wt" ] && [ "$wt" != "$main_wt" ]; then
+      wt_real="$(cd "$wt" 2>/dev/null && pwd -P || echo "$wt")"
+      case "$cur_pwd/" in
+        "$wt_real/"*)
+          skip_branches+=("$b")
+          skip_reasons+=("current-worktree")
+          skip_wts+=("$wt")
+          continue
+          ;;
+      esac
+    fi
+
+    cand_branches+=("$b")
+    cand_reasons+=("$reason")
+    cand_wts+=("$wt")
+
+    if [ "$apply" -eq 1 ]; then
+      if [ -n "$wt" ]; then
+        if [ "$wt" = "$main_wt" ]; then
+          git -C "$wt" checkout --quiet "$t" 2>/dev/null || git -C "$wt" checkout --quiet --detach "$tref"
+        else
+          git worktree remove "$wt"
+        fi
+      fi
+      git branch -D "$b" >/dev/null
+    fi
+  done < <(git for-each-ref --sort=-committerdate \
+    --format='%(refname:short)|%(committerdate:unix)|%(upstream:track)' \
+    refs/heads/spike refs/heads/wip refs/heads/review)
+
+  if [ "$apply" -eq 1 ]; then
+    git worktree prune
+  fi
+
+  local i
+  if [ "$json_out" -eq 1 ]; then
+    local applied_str="false"
+    [ "$apply" -eq 1 ] && applied_str="true"
+    printf '{"trunk":"%s","applied":%s,"candidates":[' "$(json_escape "$t")" "$applied_str"
+    for ((i = 0; i < ${#cand_branches[@]}; i++)); do
+      [ "$i" -gt 0 ] && printf ','
+      printf '{"branch":"%s","reason":"%s","worktree":"%s"}' \
+        "$(json_escape "${cand_branches[$i]}")" \
+        "$(json_escape "${cand_reasons[$i]}")" \
+        "$(json_escape "${cand_wts[$i]}")"
+    done
+    printf '],"skipped":['
+    for ((i = 0; i < ${#skip_branches[@]}; i++)); do
+      [ "$i" -gt 0 ] && printf ','
+      printf '{"branch":"%s","reason":"%s","worktree":"%s"}' \
+        "$(json_escape "${skip_branches[$i]}")" \
+        "$(json_escape "${skip_reasons[$i]}")" \
+        "$(json_escape "${skip_wts[$i]}")"
+    done
+    printf ']}\n'
+    return
+  fi
+
+  local verb="would-remove"
+  [ "$apply" -eq 1 ] && verb="removed"
+  for ((i = 0; i < ${#cand_branches[@]}; i++)); do
+    printf '%s\t%s\t%s\t%s\n' "$verb" "${cand_branches[$i]}" "${cand_reasons[$i]}" "${cand_wts[$i]:--}"
+  done
+  for ((i = 0; i < ${#skip_branches[@]}; i++)); do
+    printf 'skipped\t%s\t%s\t%s\n' "${skip_branches[$i]}" "${skip_reasons[$i]}" "${skip_wts[$i]:--}"
+  done
+  if [ "$apply" -eq 1 ]; then
+    note "sweep 完了: ${#cand_branches[@]} 件削除 / ${#skip_branches[@]} 件スキップ"
+  elif [ "${#cand_branches[@]}" -eq 0 ] && [ "${#skip_branches[@]}" -eq 0 ]; then
+    note "sweep: 回収対象はありません"
+  else
+    note "dry-run: ${#cand_branches[@]} 件の回収候補 / ${#skip_branches[@]} 件スキップ（実行するなら: git sweep --apply）"
+  fi
+}
+
 cmd_install() {
   local scope="--local" no_hook=0 hooks_dir hook
   while [ $# -gt 0 ]; do
@@ -367,7 +528,7 @@ cmd_install() {
   # alias は書かない。alias は plugin のバージョン入りの絶対パスを repo に残し、plugin の更新で止まる
   retire_old_aliases || true
   git config "$scope" branch-step.enabled true
-  note "導入の印 ($scope): branch-step.enabled = true。git next / keep / drop / board は plugin の bin/ から動く"
+  note "導入の印 ($scope): branch-step.enabled = true。git next / keep / drop / restack / sweep / board は plugin の bin/ から動く"
   if [ "$no_hook" -eq 1 ]; then
     note "pre-push hook は入れない（--no-hook）。spike/* の push 拒否は repo 側の hook に任せる"
     return
@@ -389,7 +550,8 @@ case "${1:-}" in
   drop) shift; require_installed; cmd_drop "$@" ;;
   board) shift; require_installed; cmd_board "$@" ;;
   restack) shift; require_installed; cmd_restack "$@" ;;
+  sweep) shift; require_installed; cmd_sweep "$@" ;;
   install) shift; cmd_install "$@" ;;
   ""|-h|--help) usage ;;
-  *) die "不明なコマンド: $1（next / keep / drop / restack / board / install）" ;;
+  *) die "不明なコマンド: $1（next / keep / drop / restack / sweep / board / install）" ;;
 esac
