@@ -43,3 +43,4 @@
 
 - 2026-12-12: Conception 裁定（`mem_1Chw6agX3xjHVDdRndQ7Lm`）に基づき作成・実装。`git sweep` と `repo-hygiene` を TDD で追加し、関連スキル 7 本を刷新。
 - 2026-12-12: v0.38.0 出荷。
+- 2026-12-13: スタイルの既定言語を Bun（TypeScript）first へ移行（design 08）。`bin/repo-hygiene` は配布先の追加ランタイム依存を避けるため当面 Ruby 2.6+ のまま据え置き、大きな機能拡張時に Bun 移行を検討する線引きに。
