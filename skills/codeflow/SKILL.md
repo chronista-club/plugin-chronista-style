@@ -3,7 +3,7 @@ name: codeflow
 description: Spark（想起）から Conception（構想）を経て GO で作業に切り替え、Spec / Design / Guide をコードと同じ PR で育てる開発フロー
 metadata:
   tags: "development, workflow, sdg, spark, conception, second-opinion"
-  version: "4.6.0"
+  version: "4.7.0"
 ---
 
 # Code Flow Skill
@@ -94,7 +94,7 @@ team-b の判定は固定の文字列ではなく、レビュー対象・結論�
 
 実装開始の GO は別の合意であり、それだけでマージ承認とは扱わない。ユーザーが「まだマージしない」など明示的に保留している場合は、その解除を待つ。
 
-マージは squash（`chronista-style` ルートの「ブランチ運用」）。マージしたら worktree を畳み、アクションを閉じる（`complete_todo`）。design の Status を Draft から Active に進め、Status log に一行。
+マージは squash（`chronista-style` ルートの「ブランチ運用」）。マージしたら `git sweep --apply`（または worktree 削除 + prune）で作業場を畳み、アクションを閉じる（`complete_todo`）。design の Status を `Draft` から `Active` に進め、Status log に一行。役目を終えた旧文書があれば同じ PR で `git rm` する（アーカイブを working tree に残さない）。
 
 ### Release（リリース & 配布・条件付き）
 
@@ -111,6 +111,6 @@ team-b の判定は固定の文字列ではなく、レビュー対象・結論�
 
 - **仕組みに戻す（優先順）**: ① 正本・所有・型・API で不正状態を表現不能にする → ② 既存 lint / hook / 短い契約テスト（数十行以内。車輪の再発明になる長大な自作正規表現リンターは作らない）で機械検出し、対象の故障で落ちることを確認する。消せる重複を語句照合で監視し続けない
 - **残す説明を絞る**: 機械化できない判断軸と高被害の安全柵だけ、既存文との入れ替えまたは 1〜2 行の短い理由・失敗例として `AGENTS.md` に残す。文書には What、memory には Why。人の判断が必要なものまで一律の lint にしない
-- **節目のセルフチェック**: リリース節目や定期点検では、常駐指示書の参照切れ確認や過去セッション transcript の静的集計（一度も開かれていない死蔵 skill / doc、繰り返し破られている散文ルール＝機械化候補）で贅肉を落とし、行動力を維持する
+- **節目のセルフチェック**: リリース節目や定期点検では、`repo-hygiene`（1 秒未満の Read-only 診断: Living Doc の放置 `Draft`・Status 逸脱・`対象:` / `AGENTS.md` 参照切れ・repo 内一時物・worktree 配置）と `git sweep`（回収候補の下見）、さらに過去セッション transcript の静的集計（死蔵 skill / 繰り返し破られている散文ルール＝機械化候補）で贅肉を落とし、行動力を維持する
 - **範囲を守る**: 別 repo の修正は別タスク。同じ出来事の複数ログを再発と数えず、今回の知見だけで全作業に規則を広げない
 - **裁定は原文引用で記録**: ユーザーの裁定は「> 裁定: …」と原文のまま引用して memory に残す。うまくいかなかった案とその根拠も、次に判断できる範囲で記録する

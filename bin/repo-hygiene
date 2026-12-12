@@ -1,0 +1,350 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# repo-hygiene — Read-only なリポジトリ衛生診断（1 秒未満）。
+# Living Doc（Draft | Active のみ、アーカイブを working tree に残さない）、
+# 参照切れ（docs/ 対象パス・AGENTS.md/CLAUDE.md）、repo 内一時物（1A）、
+# worktree 配置（2B）を検査する。--json で VP 等から呼んで描ける。
+require "json"
+require "open3"
+require "optparse"
+require "pathname"
+require "time"
+
+verbose, $VERBOSE = $VERBOSE, nil
+Encoding.default_external = Encoding::UTF_8
+$VERBOSE = verbose
+
+ALLOWED_STATUSES = %w[Draft Active].freeze
+VP_CANONICAL_ENTRIES = %w[lanes sub-files.kdl].freeze
+SCRATCH_ROOT_NAMES = %w[.vp-scratch .notes tmp].freeze
+SCRATCH_EXTENSIONS = %w[.log .tmp .bak].freeze
+
+def git(dir, *args)
+  out, status = Open3.capture2("git", "-C", dir, *args, err: File::NULL)
+  status.success? ? out.scrub : nil
+rescue Errno::ENOENT
+  nil
+end
+
+def add_finding(findings, category:, code:, path:, detail:)
+  findings << {
+    "category" => category,
+    "code" => code,
+    "path" => path,
+    "detail" => detail,
+  }
+end
+
+def check_docs(root, stale_days, now_epoch, findings)
+  archive_dir = File.join(root, "docs", "archive")
+  if File.directory?(archive_dir)
+    entries = Dir.children(archive_dir).reject { |n| n.start_with?(".") }
+    unless entries.empty?
+      add_finding(
+        findings,
+        category: "docs",
+        code: "archive_dir",
+        path: "docs/archive",
+        detail: "アーカイブが #{entries.length} 件残っています（main レポに置かず git rm で git log へ）"
+      )
+    end
+  end
+
+  %w[spec design guide].each do |layer|
+    layer_dir = File.join(root, "docs", layer)
+    next unless File.directory?(layer_dir)
+
+    Dir.glob(File.join(layer_dir, "*.md")).sort.each do |abs_path|
+      rel = Pathname.new(abs_path).relative_path_from(Pathname.new(root)).to_s
+      check_single_doc(root, abs_path, rel, stale_days, now_epoch, findings)
+    end
+  end
+end
+
+def parse_status(header_lines)
+  header_lines.each do |line|
+    if (m = line.match(/\A>?\s*\*{0,2}Status\*{0,2}\s*[:：]\s*(.+)\z/i))
+      raw = m[1].strip
+      # 例: "Active（...）" や "Draft | Active" の先頭語を取り出す
+      token = raw.sub(/[（(].*\z/, "").strip.split(/\s+/).first.to_s.gsub(/\A\*+|\*+\z/, "")
+      return [raw, token]
+    end
+  end
+  nil
+end
+
+def doc_last_modified_epoch(root, abs_path, rel)
+  ts = git(root, "log", "-1", "--format=%ct", "--", rel)
+  return ts.strip.to_i if ts && !ts.strip.empty?
+
+  File.mtime(abs_path).to_i
+end
+
+def check_single_doc(root, abs_path, rel, stale_days, now_epoch, findings)
+  lines = File.readlines(abs_path, chomp: true).first(25)
+  parsed = parse_status(lines)
+  if parsed.nil?
+    add_finding(
+      findings,
+      category: "docs",
+      code: "missing_status",
+      path: rel,
+      detail: "Status ヘッダがありません（Draft | Active を記載）"
+    )
+  else
+    raw, token = parsed
+    if token.casecmp("Deprecated").zero? || token.casecmp("Superseded").zero?
+      add_finding(
+        findings,
+        category: "docs",
+        code: "deprecated_doc",
+        path: rel,
+        detail: "Status が #{raw} です（役目を終えた文書は git rm で削除し履歴は git log へ）"
+      )
+    elsif !ALLOWED_STATUSES.include?(token)
+      add_finding(
+        findings,
+        category: "docs",
+        code: "invalid_status",
+        path: rel,
+        detail: "Status '#{raw}' は規約外です（Draft | Active の 2 値に統一）"
+      )
+    elsif token == "Draft"
+      mtime = doc_last_modified_epoch(root, abs_path, rel)
+      age_days = ((now_epoch - mtime) / 86_400.0).floor
+      if age_days >= stale_days
+        add_finding(
+          findings,
+          category: "docs",
+          code: "stale_draft",
+          path: rel,
+          detail: "Draft のまま #{age_days} 日経過（Active 化 / git rm / todo 紐づけを確認）"
+        )
+      end
+    end
+  end
+
+  check_doc_targets(root, lines, rel, findings)
+end
+
+def check_doc_targets(root, header_lines, rel, findings)
+  header_lines.each do |line|
+    next unless line =~ /\A>?\s*\*{0,2}対象\*{0,2}\s*[:：]/
+
+    line.scan(/`([^`]+)`/).flatten.each do |candidate|
+      path = candidate.strip
+      next if path.empty? || path.include?("*") || path.include?("{") || path.include?("<") || path.include?(" ")
+      next unless path.include?("/") || path.include?(".")
+
+      full = File.join(root, path)
+      next if File.exist?(full)
+
+      add_finding(
+        findings,
+        category: "refs",
+        code: "broken_target_path",
+        path: rel,
+        detail: "対象パスが存在しません: #{path}"
+      )
+    end
+  end
+end
+
+def check_agent_docs(root, findings)
+  info = {}
+  %w[AGENTS.md CLAUDE.md].each do |name|
+    abs_path = File.join(root, name)
+    next unless File.file?(abs_path)
+
+    text = File.read(abs_path)
+    info[name] = { "bytes" => text.bytesize, "lines" => text.lines.count }
+    # fenced code block を除外してローカル markdown リンクを検査
+    in_fence = false
+    text.each_line do |line|
+      if line.strip.start_with?("```")
+        in_fence = !in_fence
+        next
+      end
+      next if in_fence
+
+      line.scan(/\]\(([^)]+)\)/).flatten.each do |target|
+        t = target.strip
+        next if t.empty? || t.include?("://") || t.start_with?("#") || t.start_with?("mailto:")
+
+        file_part = t.split("#", 2).first.to_s
+        next if file_part.empty?
+
+        resolved = File.expand_path(file_part, root)
+        next if File.exist?(resolved)
+
+        add_finding(
+          findings,
+          category: "refs",
+          code: "broken_local_ref",
+          path: name,
+          detail: "参照先が存在しません: #{target}"
+        )
+      end
+    end
+  end
+  info
+end
+
+def check_scratch_clutter(root, findings)
+  vp_dir = File.join(root, ".vp")
+  if File.directory?(vp_dir)
+    Dir.children(vp_dir).sort.each do |entry|
+      next if entry.start_with?(".") || VP_CANONICAL_ENTRIES.include?(entry)
+
+      add_finding(
+        findings,
+        category: "scratch",
+        code: "vp_clutter",
+        path: ".vp/#{entry}",
+        detail: ".vp/ 配下の規約外ファイル（一時出力は ~/.local/state/vp/scratch/<repo>/ へ）"
+      )
+    end
+  end
+
+  SCRATCH_ROOT_NAMES.each do |name|
+    next unless File.exist?(File.join(root, name))
+
+    add_finding(
+      findings,
+      category: "scratch",
+      code: "repo_scratch",
+      path: name,
+      detail: "repo 直下の一時ディレクトリ（1A: 一時ファイルは repo 外へ）"
+    )
+  end
+
+  porcelain = git(root, "status", "--porcelain=v1", "--untracked-files=all")
+  return unless porcelain
+
+  porcelain.each_line do |line|
+    next unless line.start_with?("?? ")
+
+    rel = line[3..].strip.gsub(/\A"|"\z/, "")
+    next if rel.start_with?(".vp/") || SCRATCH_ROOT_NAMES.any? { |n| rel == n || rel.start_with?("#{n}/") }
+    next unless SCRATCH_EXTENSIONS.include?(File.extname(rel).downcase)
+
+    add_finding(
+      findings,
+      category: "scratch",
+      code: "repo_scratch",
+      path: rel,
+      detail: "未追跡の一時ファイル（1A: ログ・一時出力は repo 外へ）"
+    )
+  end
+end
+
+def check_worktrees(root, findings)
+  out = git(root, "worktree", "list", "--porcelain")
+  return unless out
+
+  blocks = out.split(/\n\n+/)
+  first_wt_line = blocks.first && blocks.first.lines.find { |l| l.start_with?("worktree ") }
+  main_root = first_wt_line ? first_wt_line.sub(/\Aworktree /, "").strip : root
+  real_main = File.exist?(main_root) ? File.realpath(main_root) : main_root
+  allowed_prefixes = [
+    File.join(real_main, ".vp", "lanes") + File::SEPARATOR,
+    File.join(real_main, ".worktrees") + File::SEPARATOR,
+  ]
+
+  blocks.each_with_index do |block, idx|
+    wt_line = block.lines.find { |l| l.start_with?("worktree ") }
+    next unless wt_line
+
+    wt_path = wt_line.sub(/\Aworktree /, "").strip
+    if block.lines.any? { |l| l.start_with?("prunable") }
+      add_finding(
+        findings,
+        category: "worktree",
+        code: "prunable_worktree",
+        path: wt_path,
+        detail: "実体が消えた worktree（git worktree prune で回収可能）"
+      )
+      next
+    end
+    next if idx.zero?
+
+    real_wt = File.exist?(wt_path) ? File.realpath(wt_path) : wt_path
+    next if allowed_prefixes.any? { |prefix| real_wt.start_with?(prefix) }
+
+    add_finding(
+      findings,
+      category: "worktree",
+      code: "misplaced_worktree",
+      path: wt_path,
+      detail: "規約外の worktree 配置（2B: .vp/lanes/<slug> または .worktrees/<slug> へ統一）"
+    )
+  end
+end
+
+def main
+  options = { stale_days: 14, json: false, strict: false }
+  parser = OptionParser.new do |opts|
+    opts.banner = "Usage: repo-hygiene [<repo-dir>] [--stale-days N] [--json] [--strict]"
+    opts.on("--stale-days N", Integer, "Draft 放置とみなす日数（既定: 14）") { |v| options[:stale_days] = v }
+    opts.on("--json", "JSON 形式で出力する") { options[:json] = true }
+    opts.on("--strict", "指摘が 1 件以上あれば exit 1 で終了する") { options[:strict] = true }
+    opts.on("-h", "--help", "ヘルプを表示") do
+      puts opts
+      exit 0
+    end
+  end
+  parser.parse!(ARGV)
+
+  start = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+  target = File.expand_path(ARGV[0] || Dir.pwd)
+  unless File.directory?(target)
+    warn "repo-hygiene: ディレクトリが存在しません: #{target}"
+    exit 2
+  end
+  top = git(target, "rev-parse", "--show-toplevel")
+  root = top ? top.strip : target
+
+  findings = []
+  now_epoch = Time.now.to_i
+  check_docs(root, options[:stale_days], now_epoch, findings)
+  agent_docs = check_agent_docs(root, findings)
+  check_scratch_clutter(root, findings)
+  check_worktrees(root, findings)
+
+  elapsed_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - start) * 1000).round
+  by_cat = Hash.new(0)
+  findings.each { |f| by_cat[f["category"]] += 1 }
+
+  if options[:json]
+    payload = {
+      "repo" => File.basename(root),
+      "root" => root,
+      "elapsed_ms" => elapsed_ms,
+      "agent_docs" => agent_docs,
+      "summary" => { "total" => findings.length, "by_category" => by_cat },
+      "findings" => findings,
+    }
+    puts JSON.generate(payload)
+  else
+    puts "repo-hygiene: #{File.basename(root)} (#{elapsed_ms}ms)"
+    agent_docs.each do |name, meta|
+      puts "  #{name}: #{meta['lines']} lines / #{meta['bytes']} bytes"
+    end
+    if findings.empty?
+      puts "  OK: 指摘はありません。"
+    else
+      findings.group_by { |f| f["category"] }.each do |cat, items|
+        puts "\n[#{cat}] (#{items.length})"
+        items.each do |f|
+          puts "  - #{f['path']} (#{f['code']}): #{f['detail']}"
+        end
+      end
+      puts "\n合計 #{findings.length} 件の指摘（Read-only 診断。変更は行っていません）"
+    end
+  end
+
+  exit 1 if options[:strict] && !findings.empty?
+end
+
+main

@@ -2,7 +2,7 @@
 name: sdg
 description: spec / design / guide のひな形を docs/ に起こす。種類と対象は推測して提示し、聞くのは分岐だけ
 metadata:
-  version: "1.0.1"
+  version: "1.1.0"
 ---
 
 # SDG 起動
@@ -34,7 +34,7 @@ metadata:
 
 ### 3. ヘッダと要件 ID
 
-ヘッダは Status（Draft）と Related（spec 番号・アクション）と対象（コードパス）だけ。Author や日付は書かない。spec でトレーサビリティが要るなら `REQ-{NAME}-{NNN}` を振る（任意。NAME はドメインの短い語を提案して進める）。
+ヘッダは Status（`Draft` | `Active` の 2 値。新規は `Draft`）と Related（spec 番号・アクション）と対象（コードパス）だけ。Author や日付は書かない。spec でトレーサビリティが要るなら `REQ-{NAME}-{NNN}` を振る（任意。NAME はドメインの短い語を提案して進める）。
 
 ### 4. 相互参照
 
@@ -44,4 +44,4 @@ metadata:
 
 > 文書には What、memory には Why
 
-生かし方（同じ PR で触る、書き換えより追記、消さず Deprecated）は [spec-design-guide](../spec-design-guide/SKILL.md) を参照。
+生かし方（同じ PR で触る、現役を直接更新、役目を終えたら working tree に残さず `git rm` で git log へ、`repo-hygiene` で鮮度点検）は [spec-design-guide](../spec-design-guide/SKILL.md) を参照。

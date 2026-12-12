@@ -433,7 +433,7 @@ exit 1
         self.git("config", "--unset", "branch-step.enabled")
         self.git("checkout", "-q", "-b", "spike/x")
         self.commit("a")
-        for cmd in (["next"], ["keep"], ["drop"], ["board"], ["restack"]):
+        for cmd in (["next"], ["keep"], ["drop"], ["board"], ["restack"], ["sweep"]):
             result = self.git_bin(*cmd, check=False)
             self.assertNotEqual(result.returncode, 0, cmd)
             self.assertIn("branch-step install", result.stderr, cmd)
@@ -449,7 +449,7 @@ exit 1
         self.assertIn("wip/x", board.stdout + board.stderr)
 
     def test_bin_ships_every_subcommand_and_the_installer(self):
-        for name in ("git-next", "git-keep", "git-drop", "git-board", "git-restack", "branch-step"):
+        for name in ("git-next", "git-keep", "git-drop", "git-board", "git-restack", "git-sweep", "branch-step"):
             self.assertTrue(os.access(BIN / name, os.X_OK), name)
         self.git("config", "--unset", "branch-step.enabled")
         env = {**self.env, "PATH": f"{BIN}{os.pathsep}{self.env['PATH']}"}
@@ -673,6 +673,125 @@ exit 1
         self.assertNotEqual(res.returncode, 0)
         self.assertIn("rebase --abort", res.stderr)
         self.git("rebase", "--abort")
+
+    # --- sweep ---
+
+    def test_sweep_dry_run_lists_candidates_without_deleting(self):
+        # 1. squash merge 済みの review/sq
+        self.git("checkout", "-q", "-b", "wip/sq", "nightly")
+        self.commit("sq1", "sq1.txt")
+        self.commit("sq2", "sq2.txt")
+        self.git("checkout", "-q", "nightly")
+        self.git("branch", "-m", "wip/sq", "review/sq")
+        self._squash_merge_into_origin_nightly("review/sq", message="squash sq")
+
+        # 2. 進行中の wip/active と 保護対象の exp/keep, hotfix/urgent
+        self.git("checkout", "-q", "-b", "wip/active", "nightly")
+        self.commit("act", "act.txt")
+        self.git("checkout", "-q", "-b", "exp/keep", "nightly")
+        self.commit("exp", "exp.txt")
+        self.git("checkout", "-q", "-b", "hotfix/urgent", "main")
+        self.commit("hf", "hf.txt")
+        self.git("checkout", "-q", "nightly")
+
+        res = self.step("sweep")
+        self.assertIn("review/sq", res.stdout)
+        self.assertNotIn("wip/active", res.stdout)
+        self.assertNotIn("exp/keep", res.stdout)
+        self.assertNotIn("hotfix/urgent", res.stdout)
+        # dry-run なので消えていない
+        self.assertIn("review/sq", self.local_branches())
+
+    def test_sweep_apply_removes_merged_and_gone_review_with_clean_worktree(self):
+        # 1. squash merge 済み + clean linked worktree
+        wt_sq = self.work / ".vp/lanes/sq"
+        self.git("worktree", "add", "-q", "-b", "review/sq", str(wt_sq), "nightly")
+        (wt_sq / "sq.txt").write_text("sq\n")
+        self.git("add", "-A", cwd=wt_sq)
+        self.git("commit", "-q", "-m", "sq", cwd=wt_sq)
+        self._squash_merge_into_origin_nightly("review/sq", message="squash sq")
+
+        # 2. remote が削除された review/gone（PR マージ後の --delete-branch 相当）
+        wt_gone = self.work / ".vp/lanes/gone"
+        self.git("worktree", "add", "-q", "-b", "review/gone", str(wt_gone), "nightly")
+        (wt_gone / "gone.txt").write_text("gone\n")
+        self.git("add", "-A", cwd=wt_gone)
+        self.git("commit", "-q", "-m", "gone", cwd=wt_gone)
+        self.git("push", "-q", "-u", "origin", "review/gone", cwd=wt_gone)
+        self.git("push", "-q", "origin", "--delete", "review/gone")
+
+        # 3. 保護対象: wip/active と exp/keep
+        self.git("checkout", "-q", "-b", "wip/active", "nightly")
+        self.commit("act", "act.txt")
+        self.git("checkout", "-q", "-b", "exp/keep", "nightly")
+        self.commit("exp", "exp.txt")
+        self.git("checkout", "-q", "nightly")
+
+        self.step("sweep", "--apply")
+        branches = self.local_branches()
+        self.assertNotIn("review/sq", branches)
+        self.assertNotIn("review/gone", branches)
+        self.assertFalse(wt_sq.exists(), "clean な linked worktree も畳まれる")
+        self.assertFalse(wt_gone.exists())
+        self.assertIn("wip/active", branches)
+        self.assertIn("exp/keep", branches)
+
+    def test_sweep_skips_dirty_worktree_even_with_apply(self):
+        wt_dirty = self.work / ".vp/lanes/dirty"
+        self.git("worktree", "add", "-q", "-b", "review/dirty", str(wt_dirty), "nightly")
+        (wt_dirty / "d.txt").write_text("d\n")
+        self.git("add", "-A", cwd=wt_dirty)
+        self.git("commit", "-q", "-m", "d", cwd=wt_dirty)
+        self._squash_merge_into_origin_nightly("review/dirty", message="squash dirty")
+        (wt_dirty / "uncommitted.txt").write_text("wip\n")
+
+        res = self.step("sweep", "--apply")
+        self.assertIn("review/dirty", self.local_branches(), "dirty worktree は保護する")
+        self.assertTrue(wt_dirty.exists())
+        self.assertIn("dirty", res.stdout + res.stderr)
+
+    def test_sweep_expired_and_all_spikes_never_touches_old_exp(self):
+        old_env = {**self.env, "GIT_COMMITTER_DATE": "2020-01-01T00:00:00Z", "GIT_AUTHOR_DATE": "2020-01-01T00:00:00Z"}
+        self.git("checkout", "-q", "-b", "spike/old", "nightly")
+        (self.work / "old.txt").write_text("old\n")
+        self.git("add", "-A")
+        subprocess.run(["git", "commit", "-q", "-m", "old"], cwd=self.work, env=old_env, check=True)
+
+        self.git("checkout", "-q", "-b", "exp/ancient", "nightly")
+        (self.work / "anc.txt").write_text("anc\n")
+        self.git("add", "-A")
+        subprocess.run(["git", "commit", "-q", "-m", "anc"], cwd=self.work, env=old_env, check=True)
+
+        self.git("checkout", "-q", "-b", "spike/fresh", "nightly")
+        self.commit("fresh", "fresh.txt")
+        self.git("checkout", "-q", "nightly")
+
+        # 既定 --days 30: spike/old のみ回収、spike/fresh と exp/ancient は残る
+        self.step("sweep", "--apply", "--no-fetch")
+        branches = self.local_branches()
+        self.assertNotIn("spike/old", branches)
+        self.assertIn("spike/fresh", branches)
+        self.assertIn("exp/ancient", branches)
+
+        # --all-spikes なら新しい spike/fresh も回収、exp/ancient は絶対に保護
+        self.step("sweep", "--apply", "--all-spikes", "--no-fetch")
+        branches = self.local_branches()
+        self.assertNotIn("spike/fresh", branches)
+        self.assertIn("exp/ancient", branches)
+
+    def test_sweep_json_output_is_valid_and_structured(self):
+        import json
+        self.git("checkout", "-q", "-b", "review/j", "nightly")
+        self.commit("j", "j.txt")
+        self.git("checkout", "-q", "nightly")
+        self._squash_merge_into_origin_nightly("review/j", message="squash j")
+
+        res = self.git_bin("sweep", "--json")
+        data = json.loads(res.stdout)
+        self.assertEqual(data["trunk"], "nightly")
+        self.assertFalse(data["applied"])
+        names = [c["branch"] for c in data["candidates"]]
+        self.assertIn("review/j", names)
 
 
 if __name__ == "__main__":
