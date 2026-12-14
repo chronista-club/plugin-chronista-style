@@ -1,6 +1,6 @@
 # 08. スクリプト・自動化の既定言語を Bun（TypeScript）first へ移行
 
-> **Status**: Draft
+> **Status**: Active
 > **Related**: `mem_1ChxhixGtwqrxReDWyzehS`（mako 裁定の原文）、`mem_1ChxhmexfyvEg1eEuKQUht`（アクション）、design 02（ブランチのステージ）、design 06（hooks の実装言語）、design 07（repo-hygiene）
 > **対象**: `skills/chronista-style/SKILL.md`, `skills/chronista-style/reference/design-judgments.md`, `skills/branch-step/SKILL.md`, `docs/design/06-hooks-ruby.md`, `docs/design/07-repo-hygiene.md`
 
@@ -49,3 +49,4 @@
 ## Status log
 
 - 2026-12-13: mako 裁定（`mem_1ChxhixGtwqrxReDWyzehS`）とアクション（`mem_1ChxhmexfyvEg1eEuKQUht`）を受けて Draft。`skills/chronista-style/SKILL.md`・`reference/design-judgments.md`・`skills/branch-step/SKILL.md` を Bun（TypeScript）first へ更新し、既存スクリプト・hook 群の線引きを整理（`wip/bun-first-style`）。
+- 2026-12-14: PR #18 を nightly へ squash merge。Status を Active に昇格。
