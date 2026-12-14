@@ -3,7 +3,7 @@ name: codeflow
 description: Spark（想起）から Conception（構想）を経て GO で作業に切り替え、Spec / Design / Guide をコードと同じ PR で育てる開発フロー
 metadata:
   tags: "development, workflow, sdg, spark, conception, second-opinion"
-  version: "4.7.0"
+  version: "4.8.0"
 ---
 
 # Code Flow Skill
@@ -40,7 +40,7 @@ Spark → Conception → GO → Spec → Design → Implementation → Guide →
 Spark が形になるまでの会話。**順番は無い。** 必要な手を必要なときに打つ。
 
 - **調べる（Discovery）** — コードベース、既存実装、類似事例、過去の記憶（`search`）。触るコードのパスで `docs/` を grep し、既存の design があれば読んでから話す。同じ領域の `spark` も `search` で拾い、繋がるものがあれば会話に出す（忘れられた火花を持ってくるのも AI の役目）。コードで探るなら `spike/<slug>` を切る（ローカル専用、捨ててよい。`branch-step`）。会話の途中で何度でも
-- **話す（Discussion）** — 方向性を一緒に決める。**ここが一番楽しい。** 選択肢を並べる（「A案、B案、あと禁断のC案」）、雑談も脱線も歓迎、「それ、本当に必要？」は最高の質問。完璧な案を出そうとしない、決まらなくても焦らない
+- **話す（Discussion）** — 方向性を一緒に決める。**ここが一番楽しい。** 質問票を並べず、設計の直交軸（Runtime / 境界 / 空間・状態モデル等）を一問一答で確定する。選択肢を並べる（「A案、B案、あと禁断のC案」）、雑談も脱線も歓迎、「それ、本当に必要？」は最高の質問。VP 利用時は `board` 上の図解を更新し続けて空間認識を揃える（詳細は `vantage-point` スキル参照。非 VP 環境では会話内のテキスト・Mermaid にフォールバック）。完璧な案を出そうとしない、決まらなくても焦らない
 - **理解を書く** — 質問票ではなく、理解の提示と差分。自分の理解を短く書く（何を / なぜ / やらないこと / 置いた仮定 / 迷っている点）。聞くのは、理解がズレていそうな所と、ユーザーが選ぶべき分岐だけ。推測できることは仮定として明示する。分岐が 2〜4 個に離散的に絞れたときだけ利用可能な質問ツールを使い、使えない場合や開いた問いは地の文で聞く。「わからない」「後で決める」も回答 — 仮定を置いて進み、仮定を書き残す
 - **合議（council）** — 判断軸が複数あって明確な勝者がいない分岐は `council` で 4 voice にかけ、trade-off と最強の dissent を表に出す
 
@@ -54,8 +54,9 @@ Spark が形になるまでの会話。**順番は無い。** 必要な手を必
 
 GO の瞬間にやることは二つ。
 
-- **アクション** — memory を `spark` からアクション（creo-memories の `todo`）に進める（Issue-first）。タスクはアクションとして起票し、進捗も同じアクションに積む（Issue / Todo / Decision が一つの層）。起票の中身（成功基準・非対象・AI の理解・Branch slug）は `chronista-style` ルートの「Issue-first の原則」、API の作法（status / tags / supersedes / 追記の仕方）は `creo-memories` スキルに従う。ここには複写しない
+- **アクション** — memory を `spark` からアクション（creo-memories の `todo`）に進める（Issue-first）。単発タスクは todo 1 本、複数 PR・複数 repo 横断エピックは 1 本の Thread をコックピットにし、横断する不変条件を独立 `decision` へ分離して各 todo から参照する（起票の中身は `chronista-style` ルートの「Issue-first の原則」、Thread・API の詳細は `creo-memories` スキル参照。未接続時は PR・ローカル管理にフォールバック。ここには複写しない）
 - **ブランチ** — `wip/<slug>` にする。spike があれば `git next` で昇格、無ければ切る。spike の名前が GO した実装内容と合っていなければ、ここで適切な slug に付け替える — slug が不変なのは wip 以降（`branch-step`）。worktree や lane で隔離するかは `parallel-dev`
+- **Headless Cutover（構想進化時の即座切り出し）** — 進行中の作業が「既存 UI への継ぎ足し」から「新 UI の再構築」へ進化した瞬間、旧 UI へ描き足さずヘッドレス制御核（domain / controller / state）だけを先に PR として切り出して出荷し、捨てコードをゼロにする
 
 ### Spec（What & Why）
 
@@ -95,6 +96,8 @@ team-b の判定は固定の文字列ではなく、レビュー対象・結論�
 実装開始の GO は別の合意であり、それだけでマージ承認とは扱わない。ユーザーが「まだマージしない」など明示的に保留している場合は、その解除を待つ。
 
 マージは squash（`chronista-style` ルートの「ブランチ運用」）。マージしたら `git sweep --apply`（または worktree 削除 + prune）で作業場を畳み、アクションを閉じる（`complete_todo`）。design の Status を `Draft` から `Active` に進め、Status log に一行。役目を終えた旧文書があれば同じ PR で `git rm` する（アーカイブを working tree に残さない）。
+
+実機・物理機材・試聴など自動テスト外の検収が要る変更は、`verification` 規律を守りつつ出荷パイプラインを止めないよう **自動検証出荷と実機検収キューを非同期分離** する — 自動検証＋レビュー通過で PR を出荷し、アクションを閉じずに実機確認待ちとして Thread の `waiting` へ移し、実機確認完了後に閉じる（詳細は `creo-memories` スキル参照。未接続時は PR のチェックリスト等で追跡）。
 
 ### Release（リリース & 配布・条件付き）
 
