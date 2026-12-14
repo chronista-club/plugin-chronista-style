@@ -70,11 +70,23 @@ class BranchStepTest(unittest.TestCase):
         """auth status は成功、pr create / pr view の exit を指定できる偽 gh を PATH 先頭に置く。"""
         bindir = Path(self.tmp.name) / "fakebin"
         bindir.mkdir(exist_ok=True)
+        body_out = Path(self.tmp.name) / "fake_gh_body.txt"
         gh = bindir / "gh"
         gh.write_text(f"""#!/bin/sh
 case "$1 $2" in
   "auth status") exit 0 ;;
-  "pr create") echo "fake-pr-created $*"; exit {create_exit} ;;
+  "pr create")
+    echo "fake-pr-created $*"
+    shift 2
+    while [ $# -gt 0 ]; do
+      if [ "$1" = "--body" ]; then
+        printf '%s' "$2" > "{body_out}"
+        break
+      fi
+      shift
+    done
+    exit {create_exit}
+    ;;
   "pr view") exit {view_exit} ;;
 esac
 exit 1
@@ -133,7 +145,36 @@ exit 1
         self.assertIn("gh pr create", result.stdout)
         self.assertIn("--base nightly", result.stdout)
         self.assertIn("--head review/x", result.stdout)
-        self.assertIn("mem_TEST123", result.stdout)
+        printed_cmd = result.stdout.strip().removeprefix("print-pr:").strip()
+        env = self.fake_gh(create_exit=0, view_exit=1)
+        subprocess.run(["bash", "-c", printed_cmd], cwd=self.work, env=env, text=True, check=True)
+        self.assertEqual(
+            (Path(self.tmp.name) / "fake_gh_body.txt").read_text(),
+            "- a\n\n---\nMemory: mem_TEST123",
+        )
+
+    def test_open_pr_places_memory_in_bottom_footer_and_normalizes_prefix(self):
+        self.git("checkout", "-q", "-b", "wip/footer")
+        self.commit("first commit")
+        self.commit("second commit")
+        env = self.fake_gh(create_exit=0, view_exit=1)
+        subprocess.run(["bash", str(SCRIPT), "next", "--memory", "mem_ABC"], cwd=self.work,
+                       env=env, text=True, capture_output=True, check=True)
+        body_path = Path(self.tmp.name) / "fake_gh_body.txt"
+        self.assertEqual(
+            body_path.read_text(),
+            "- first commit\n- second commit\n\n---\nMemory: mem_ABC",
+        )
+
+        # --memory に "Memory: mem_xxx" が渡されても二重 "Memory: Memory:" にしない
+        self.git("checkout", "-q", "-b", "wip/prefixed", "nightly")
+        self.commit("only commit")
+        subprocess.run(["bash", str(SCRIPT), "next", "--memory", "Memory: mem_PREF"], cwd=self.work,
+                       env=env, text=True, capture_output=True, check=True)
+        self.assertEqual(
+            body_path.read_text(),
+            "- only commit\n\n---\nMemory: mem_PREF",
+        )
 
     def test_next_uses_main_when_nightly_is_absent(self):
         self.git("checkout", "-q", "main")
@@ -149,11 +190,20 @@ exit 1
         self.commit("a")
         result = self.step("next", "--print-pr", check=False)
         self.assertNotEqual(result.returncode, 0)
+        self.assertIn("フッター", result.stderr)
+        self.assertNotIn("冒頭", result.stderr)
         self.assertEqual(self.branch(), "wip/x", "門で止まったら rename しない")
         self.assertNotIn("review/x", self.remote_branches())
         self.step("next", "--no-pr")
         self.assertEqual(self.branch(), "review/x")
         self.assertIn("review/x", self.remote_branches())
+        # review/ で PR 未作成の再試行でも最下部フッターの案内を出す
+        env = self.fake_gh(create_exit=0, view_exit=1)
+        retry_no_mem = subprocess.run(["bash", str(SCRIPT), "next"], cwd=self.work,
+                                      env=env, text=True, capture_output=True, check=False)
+        self.assertNotEqual(retry_no_mem.returncode, 0)
+        self.assertIn("フッター", retry_no_mem.stderr)
+        self.assertNotIn("冒頭", retry_no_mem.stderr)
 
     def test_next_refuses_review_and_hotfix(self):
         for name in ("review/x", "hotfix/y"):

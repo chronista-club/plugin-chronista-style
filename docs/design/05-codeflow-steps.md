@@ -2,7 +2,7 @@
 
 > **Status**: Active
 > **Related**: `mem_1CgYPcydRMs1DE88VjS4FL`（アクションと裁定）、design 02（ブランチのステージ）、design 04（PR のマージ判断）
-> **対象**: `skills/codeflow/SKILL.md`, `skills/spec-design-guide/SKILL.md`, `skills/branch-step/SKILL.md`, `skills/chronista-style/SKILL.md`
+> **対象**: `skills/codeflow/SKILL.md`, `skills/parallel-dev/SKILL.md`, `skills/spec-design-guide/SKILL.md`, `skills/branch-step/SKILL.md`, `skills/chronista-style/SKILL.md`
 
 ## Abstract
 
@@ -42,3 +42,4 @@ branch-step のステージ（0 思いついた → 1 spike → 2 wip → 3 revi
 - 2026-10-30: Conception（mako「Implementation ってここでいいの？」「PR のあとってこと？」「Spec → Design → Implementation → Guide でもいいかもね」）と GO「今までの観点盛り込んで GO」を受けて Draft。codeflow / spec-design-guide / branch-step / chronista-style / README / design 02 を `wip/codeflow-steps` で同じ PR に。
 - 2026-10-30: PR #9 を squash merge（nightly `2db47ea`）。mako「マージして」。Status を Active に。
 - 2026-12-02: creo-memories Purge 完走の振り返り（`mem_1ChaZvDQXDZp6ZehQ6pViX`）を受け、認可・課金・退会など不可逆な状態遷移を含む変更では Conception 〜 Spec 時点で 150〜200 行の Quint 状態機械モデルを先行して書き不変条件を合意してから実装に展開する **Spec-First Formal** の規律を Spec に追加（codeflow 4.5.0）。
+- 2026-12-14: Ladyland × creo-ui 開発の振り返りと 3 層メンタルモデル合意（`mem_1ChzdPggY4X8UdXvdmxt4D` / `mem_1Chzasmi6PSadpyC65ff1E`、アクション `mem_1ChzhAfANF11Zsi564Bn2V`）を受け、Prose Last / 参照ハブ原則に沿って一問一答 Conception（VP `board` 同期参照）・複数 PR/repo 横断 GO の Thread コックピット分岐・Headless Cutover・自動検証出荷と実機検収キューの非同期分離を `codeflow`（4.8.0）へ、Sibling Repo Worktree + gitignore 内 Symlink 隔離を `parallel-dev`（0.4.0）へ反映。Creo / VP の詳細手順や回避策は各プラグイン側正本へ委譲し未接続時フォールバックを明記。

@@ -2,7 +2,7 @@
 name: parallel-dev
 description: 並列開発の作業単位を決めるとき、スコープが混ざったとき、worktree / VP lane / stacked PR のどれを使うか迷ったときに使用。「隔離・出荷」2層モデルで道具を選ぶ判断スキル。
 metadata:
-  version: "0.3.0"
+  version: "0.4.0"
   tags: "parallel, worktree, vantage-point, stacked-pr, workflow"
 ---
 
@@ -53,6 +53,9 @@ worktree は「作業ディレクトリごと分ける」ので、隔離は構�
 
 5. **依存関係のある複数 PR を出す**
    → native stack で積む。親 PR が trunk（`nightly`）へ squash merge された後、手元の子ブランチを最新 trunk 上へ載せ替えるときは `git restack`（`branch-step`）を使う。
+
+6. **ローカル相対パス依存を持つ隣接 repo が他セッションで dirty（複数 repo 横断開発）**
+   → **Sibling Repo Worktree + gitignore 内 Symlink 隔離** を使う。隣接 repo 側で規約配置の隔離 worktree（`.vp/lanes/<slug>` または `.worktrees/<slug>`）を切り、呼び出し元 worktree の gitignore 内（相対パス解決先）に置いた symlink だけをその隔離 worktree に向ける。隣接 repo のルート作業ツリーを汚さず、PR マージ前でも複数 repo 横断のビルド・テスト検証を隔離できる。完了後は両方とも `git sweep --apply` で回収する。
 
 ## アンチパターン
 

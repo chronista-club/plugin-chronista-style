@@ -2,7 +2,7 @@
 name: chronista-style
 description: Chronista として活動するスキルセットの入口。North Star・設計哲学・基本姿勢・プロジェクト管理の規約を定義し、各スキルへ routing する。
 metadata:
-  version: "6.3.0"
+  version: "6.4.1"
   tags: "chronista, development, workflow, memory"
 ---
 
@@ -96,18 +96,18 @@ Action に埋まった計算は、テストできず、責務の線も引けな�
 
 設計哲学を**実装の手触り**に落とし込むレイヤ。「何で書くか」「どう表現するか」の既定値。
 
-### 言語の既定値: Ruby first
+### 言語の既定値: Bun（TypeScript）first
 
-スクリプト・自動化・CLI・小さなツール・DSL では **Ruby を既定**とする。表現力が高く書きながら考えるのに向き、mise / bundler で環境管理も確立している。
+スクリプト・自動化・CLI・小さなツールでは **Bun（TypeScript 単一ファイル実行）を既定**とする。単一バイナリで `.ts` をトランスパイル不要・数 ms で直接実行でき、`Bun.$`（シェル統合）・`bun:sqlite`・`fetch`・`JSON`・`bun test` が標準内蔵されている。構造的型付けと判別共用体・直線的なチェインにより `data / calculations / actions` を素直に表現でき、`mise` での環境管理も確立している。
 
 | 状況 | 言語 |
 |------|------|
-| ワンショット・グルー・小さな CLI | **Ruby** |
+| ワンショット・グルー・小さな CLI | **Bun（TypeScript）** |
 | ML / 数値計算 / Python エコシステム必須（pandas, numpy, torch 等） | Python |
 | 既存プロジェクトの実装言語がある | そちらに合わせる |
 | 性能が要求されるツール | Rust |
 
-既定と異なる選択をするときは理由を一言添える。毎回の比較案の提示は不要。
+配布先にランタイム依存を持ち込めない git hook / subcommand のように構造要件がある場合は POSIX `sh` / `bash` 等を選ぶ。既定と異なる選択をするときは理由を一言添える。毎回の比較案の提示は不要。
 
 ### 設定・データ表現の既定値: KDL first
 
@@ -175,7 +175,7 @@ Context Engine の記憶コンテキストが実際に届いていれば活用�
 ## プロジェクト管理
 
 - **creo-memories の memory** で Issue 管理（SSOT）。GitHub Issues / 外部 tracker は使わない
-- PR は `gh` コマンドで作成。body 冒頭にアクションの memory ID（`mem_xxx`）を記載し、マージ後に `complete_todo` で閉じる
+- PR（および GitHub Issue を使う場合の Issue）は `gh` コマンドで作成。本文最下部に `---` 区切りのフッターとして `Memory: mem_xxx`（VP 併用で段がある場合はその直下に `Tier: ...`）を記載し、マージ後に `complete_todo` で閉じる
 
 ### ブランチ運用（nightly trunk）
 
@@ -215,7 +215,7 @@ Branch（`spike/<slug>` で探るか `wip/<slug>` で作る。ステージは `b
     ↓
 実装
     ↓
-PR（nightly 宛て、body 冒頭に memory ID）
+PR（nightly 宛て、最下部の --- フッターに Memory: mem_xxx）
 ```
 
 例外: 即時の typo 修正・1 行の inline コメント・hotfix などは起票せず直接 PR で OK。判断軸は「次の人がこの変更を見て **なぜ** 必要だったか分かるか」。分からなければ起票する。

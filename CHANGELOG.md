@@ -8,6 +8,13 @@
 
 ## [Unreleased]
 
+## [0.38.1] - 2026-12-14
+
+### Changed
+- branch-step 1.3.2 / chronista-style 6.4.1 / codeflow 4.8.1 / tdd 1.3.3: GitHub PR（および Issue）本文のメタデータ記載位置を冒頭から最下部の `---` 区切りフッター（`Memory: mem_xxx`、VP 併用で段がある場合はその直下に `Tier: ...`）へ変更。`git next`（`open_pr()`）の出力フォーマット・`Memory:` 接頭辞正規化・案内文言と回帰テストを更新。
+- chronista-style 6.4.0 / branch-step 1.3.1: 「推奨スタイル: 言語と表現」の既定スクリプト言語を Ruby first から Bun（TypeScript 単一ファイル実行）first へ移行し、`reference/design-judgments.md` の表現比較表と `docs/design/08-bun-first-style.md`（既存スクリプト・hook 群の段階移行 vs 据え置きの線引き）を追加。
+- codeflow 4.8.0 / parallel-dev 0.4.0: 3 層メンタルモデル（`Chronista Style > Creo > VP`）の Prose Last / 参照ハブ原則に沿って、一問一答 Conception（VP `board` 同期参照）、複数 PR・repo 横断 GO 時の Thread コックピット分岐と横断 `decision` 分離、構想進化時の Headless Cutover、自動検証出荷と実機検収キュー（`waiting`）の非同期分離、および隣接 repo 横断開発の Sibling Repo Worktree + gitignore 内 Symlink 隔離を反映。
+
 ## [0.38.0] - 2026-12-12
 
 ### Added
