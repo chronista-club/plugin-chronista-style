@@ -50,3 +50,4 @@
 
 - 2026-12-13: mako 裁定（`mem_1ChxhixGtwqrxReDWyzehS`）とアクション（`mem_1ChxhmexfyvEg1eEuKQUht`）を受けて Draft。`skills/chronista-style/SKILL.md`・`reference/design-judgments.md`・`skills/branch-step/SKILL.md` を Bun（TypeScript）first へ更新し、既存スクリプト・hook 群の線引きを整理（`wip/bun-first-style`）。
 - 2026-12-14: PR #18 を nightly へ squash merge。Status を Active に昇格。
+- 2026-12-14: v0.38.1 出荷。
