@@ -2,7 +2,7 @@
 name: branch-step
 description: ブランチ名は「今どのステージにいるか」だけを語る。ステージ = prefix（spike / exp / wip / review）、slug は wip 以降不変。git next / keep / drop / restack / sweep でステージを進め・載せ替え・回収し、spike はローカル専用。ブランチを切る・進める・PR を開く・畳むとき、ブランチ名で迷ったときに使う。
 metadata:
-  version: "1.3.1"
+  version: "1.3.2"
   tags: "git, branch, workflow, parallel-dev, kanban"
   source: "mem_1CfZvzMGQyyyQJLqyZMyR8 (設計と裁定), mem_1CfZz3aDDKfmVm7uRs6w9Z (図), mem_1ChaZvsLJYyCFvuyFAMCB9 (restack), mem_1Chw6agX3xjHVDdRndQ7Lm (sweep)"
 ---
@@ -44,7 +44,7 @@ git board
 ```
 
 - **`git next` = 昇格**。`spike/` → `wip/`、`exp/` → `wip/`（どちらも GO の瞬間）、`wip/` → `review/`。slug を付け替えるなら `git next` ではなく `git branch -m`（spike はローカル専用なのでそれだけ。exp からなら remote の古い名前も消す）。
-  review に入る時だけ **push して PR を開く**（base は trunk = `nightly`。local に無くても origin にあれば nightly、どちらにも無ければ `main`。body 冒頭に `--memory` の ID）。
+  review に入る時だけ **push して PR を開く**（base は trunk = `nightly`。local に無くても origin にあれば nightly、どちらにも無ければ `main`。body 最下部の `---` フッターに `Memory: <id>`）。
   順序は **push が先、rename が後**。push が失敗しても local の名前は変わらない。`wip/` の backup push があれば消して `review/` で押し直す。`review/` から先は rename しない — 直しは PR の中で回す。
   `--print-pr` は `gh` を呼ばず PR コマンドを印字する（push と rename は行う。本物の dry-run ではない）。
   `gh pr create` に失敗してもブランチは `review/` のまま残り、手で打つコマンドが出る。もう一度 `git next --memory` すれば PR 作成だけやり直す

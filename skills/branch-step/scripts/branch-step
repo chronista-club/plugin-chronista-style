@@ -180,9 +180,19 @@ has_pr() { gh pr view "$1" >/dev/null 2>&1; }
 
 # review/ のブランチに PR を開く。失敗してもブランチはそのまま。次の git next で PR 作成だけやり直せる
 open_pr() {
-  local target="$1" memory="$2" title="$3" print_pr="$4" body
+  local target="$1" memory="$2" title="$3" print_pr="$4" mem_id commits body
   [ -n "$title" ] || title="$(git log -1 --format=%s "$target")"
-  body="$memory"$'\n\n'"$(git log --reverse --format='- %s' "$(trunk_ref)..$target")"
+  mem_id="$memory"
+  case "$mem_id" in
+    Memory:*|memory:*) mem_id="${mem_id#*:}" ;;
+  esac
+  mem_id="${mem_id#"${mem_id%%[![:space:]]*}"}"
+  commits="$(git log --reverse --format='- %s' "$(trunk_ref)..$target")"
+  if [ -n "$commits" ]; then
+    body="${commits}"$'\n\n---\n'"Memory: ${mem_id}"
+  else
+    body=$'---\n'"Memory: ${mem_id}"
+  fi
   local -a pr_cmd=(gh pr create --base "$(trunk)" --head "$target" --title "$title" --body "$body")
   if [ "$print_pr" -eq 1 ]; then
     printf 'print-pr:'; printf ' %q' "${pr_cmd[@]}"; printf '\n'
@@ -216,7 +226,7 @@ cmd_next() {
     wip)
       target="review/$name"
       if [ "$no_pr" -eq 0 ]; then
-        [ -n "$memory" ] || die "review に入るには PR body 冒頭の memory ID が要ります: --memory mem_xxx（PR を開かないなら --no-pr）"
+        [ -n "$memory" ] || die "review に入るには PR body 最下部フッターの memory ID が要ります: --memory mem_xxx（PR を開かないなら --no-pr）"
         [ "$print_pr" -eq 1 ] || require_gh
       fi
       gate "$branch"
@@ -229,7 +239,7 @@ cmd_next() {
       if [ "$print_pr" -eq 0 ] && has_pr "$branch"; then
         die "$branch は PR が語り手です。直しは PR の中で回す（rename しない）"
       fi
-      [ -n "$memory" ] || die "$branch に PR がありません。PR body 冒頭の memory ID を付けて開く: git next --memory mem_xxx"
+      [ -n "$memory" ] || die "$branch に PR がありません。PR body 最下部フッターの memory ID を付けて開く: git next --memory mem_xxx"
       open_pr "$branch" "$memory" "$title" "$print_pr"
       ;;
     hotfix) die "$branch は main 起点の一列です。ステージは無いので main へ PR を" ;;

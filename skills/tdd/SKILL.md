@@ -2,7 +2,7 @@
 name: tdd
 description: 機能追加・バグ修正の前に使用。テストファーストで実装する規律スキル。
 metadata:
-  version: "1.3.2"
+  version: "1.3.3"
   tags: "discipline, testing, tdd, red-green-refactor"
 ---
 
@@ -144,7 +144,7 @@ TDD のテストリストは**変化速度で層を分ける**。
 - 「今どこまで進んだ？」 → **PR description** のチェックリスト
 - 「何がコードで保証されているか？」 → **テストファイルの実行結果**
 
-紐付け: memory ID を PR description 冒頭に記載。テストファイルの先頭コメントに memory ID を入れる。
+紐付け: memory ID を PR description 最下部の `---` フッター（`Memory: mem_xxx`）に記載。テストファイルの先頭コメントに memory ID を入れる。
 
 ### 連携テスト（Medium）の粒度
 

@@ -54,7 +54,7 @@ nightly 宛て PR の merge は **squash**（裁定 2026-10-01）。`train/` の
 |---|---|---|
 | `git next` | `spike/` → `wip/` | rename だけ（spike は local） |
 | `git next` | `exp/` → `wip/` | push（`exp/x:refs/heads/wip/x`）→ rename → upstream を `origin/wip/x` に → `origin/exp/x` 削除 |
-| `git next --memory <id>` | `wip/` → `review/` | gh の存在と認証 → 門 → push（`wip/x:refs/heads/review/x`）→ rename → upstream → `origin/wip/*` 削除 → `gh pr create --base <trunk>`（body 冒頭に memory ID）。PR 作成に失敗したらブランチは残し、次の `git next --memory` が PR 作成だけやり直す |
+| `git next --memory <id>` | `wip/` → `review/` | gh の存在と認証 → 門 → push（`wip/x:refs/heads/review/x`）→ rename → upstream → `origin/wip/*` 削除 → `gh pr create --base <trunk>`（body 最下部の `---` フッターに `Memory: <id>`）。PR 作成に失敗したらブランチは残し、次の `git next --memory` が PR 作成だけやり直す |
 | `git next` | `review/`（PR あり） | 何もしない。語り手は PR |
 | `git keep` | `spike/` → `exp/` | rename → 初 push（spike の ref は hook が拒否するので rename が先。push に失敗したら名前を戻す） |
 | `git drop` | `spike/` → 削除 | 未 commit があれば止まる。checkout 中なら trunk へ移ってから `branch -D`。trunk が別 worktree で使われていれば detached にする |
@@ -124,3 +124,4 @@ trunk は `refs/heads/nightly` か `refs/remotes/origin/nightly` があれば ni
 - 2026-11-16: codex-bin lane の Codex が改訂後の SKILL を読んで `git board` を呼ぶ確認で、前置なしの `git board` も exit 0 だった。旧 alias（`~/.claude/…/0.35.0` を指す）が残っていて、Codex でも古いバージョンが動いたため。「止まって気づく」ではなく「古いものが黙って動く」になるので、`bin/` 経由で一度動いたら旧 alias を外して印に置き換えるようにした。SKILL の「2 つ上」は file 起点か directory 起点かが曖昧という指摘で「SKILL.md があるディレクトリの ../..」に直した
 - 2026-12-02: creo-memories Purge 完走の振り返り（`mem_1ChaZvsLJYyCFvuyFAMCB9`）を受け、Stacked PR の親ブランチが trunk へ squash merge された後に自分の差分だけを最新 trunk 上へ載せ替える `git restack`（`bin/git-restack`）を追加。累積 diff の `patch-id` による自動検出と `--from` 明示の両対応。1.2.0
 - 2026-12-12: リポジトリデータ整理整頓の裁定（`mem_1Chw6agX3xjHVDdRndQ7Lm`）を受け、マージ済み `review/*`・`wip/*`、remote 消失済み `review/*`、期限切れ `spike/*`、clean な linked worktree を安全回収する `git sweep`（`bin/git-sweep`、既定 dry-run・`--apply`・`--json`）を追加。Status を `Active` へ昇格。1.3.0
+- 2026-12-14: mako 裁定（`mem_1Ci1Dz7nZajrceRDxYLpxm` / アクション `mem_1Ci1E1JSYQXKAAuWp9uvSw`）を受け、PR / Issue 本文のメタデータ位置を冒頭から最下部の `---` フッター（`Memory: mem_xxx`、VP 併用時は直下に `Tier: ...`）へ変更。`open_pr()` と関連スキル（chronista-style / branch-step / codeflow / tdd）を統一。1.3.2

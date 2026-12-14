@@ -3,7 +3,7 @@ name: codeflow
 description: Spark（想起）から Conception（構想）を経て GO で作業に切り替え、Spec / Design / Guide をコードと同じ PR で育てる開発フロー
 metadata:
   tags: "development, workflow, sdg, spark, conception, second-opinion"
-  version: "4.8.0"
+  version: "4.8.1"
 ---
 
 # Code Flow Skill
@@ -80,7 +80,7 @@ GO で合意した What と Why を `docs/spec/` に Draft で置く（骨格は
 
 ### PR（レビューとマージ）
 
-入口は `verification` — 証拠を揃え、設計に触れた変更なら design、使い方が変わったなら guide が同じブランチにあることを確かめる。通ったら `git next` で `review/<slug>` に進める: push して PR を開く（base は trunk = `nightly`、body 冒頭にアクションの memory ID）。wip → review の門は `branch-step`。レビューは team-bucciarati（深さの選択はそちら）。
+入口は `verification` — 証拠を揃え、設計に触れた変更なら design、使い方が変わったなら guide が同じブランチにあることを確かめる。通ったら `git next` で `review/<slug>` に進める: push して PR を開く（base は trunk = `nightly`、body 最下部の `---` フッターに `Memory: <id>`、VP の段がある場合はその直下に `Tier: ...`）。wip → review の門は `branch-step`。レビューは team-bucciarati（深さの選択はそちら）。
 
 #### PR のマージ条件
 

@@ -2,7 +2,7 @@
 name: chronista-style
 description: Chronista として活動するスキルセットの入口。North Star・設計哲学・基本姿勢・プロジェクト管理の規約を定義し、各スキルへ routing する。
 metadata:
-  version: "6.4.0"
+  version: "6.4.1"
   tags: "chronista, development, workflow, memory"
 ---
 
@@ -175,7 +175,7 @@ Context Engine の記憶コンテキストが実際に届いていれば活用�
 ## プロジェクト管理
 
 - **creo-memories の memory** で Issue 管理（SSOT）。GitHub Issues / 外部 tracker は使わない
-- PR は `gh` コマンドで作成。body 冒頭にアクションの memory ID（`mem_xxx`）を記載し、マージ後に `complete_todo` で閉じる
+- PR（および GitHub Issue を使う場合の Issue）は `gh` コマンドで作成。本文最下部に `---` 区切りのフッターとして `Memory: mem_xxx`（VP 併用で段がある場合はその直下に `Tier: ...`）を記載し、マージ後に `complete_todo` で閉じる
 
 ### ブランチ運用（nightly trunk）
 
@@ -215,7 +215,7 @@ Branch（`spike/<slug>` で探るか `wip/<slug>` で作る。ステージは `b
     ↓
 実装
     ↓
-PR（nightly 宛て、body 冒頭に memory ID）
+PR（nightly 宛て、最下部の --- フッターに Memory: mem_xxx）
 ```
 
 例外: 即時の typo 修正・1 行の inline コメント・hotfix などは起票せず直接 PR で OK。判断軸は「次の人がこの変更を見て **なぜ** 必要だったか分かるか」。分からなければ起票する。
