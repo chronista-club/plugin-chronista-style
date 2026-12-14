@@ -10,7 +10,7 @@ Claude Code / Codex 共用の hooks（SessionStart、Stop）を bash + jq + Pyth
 
 ## なぜ Ruby
 
-- スタイルの既定（Ruby first）。sh は読みづらく、Python は書き手の得意でない
+- スタイルの既定（当時 Ruby first。2026-12-13 に Bun first へ移行済みだが、hooks は下の配布前提により当面 Ruby を据え置く — design 08）。sh は読みづらく、Python は書き手の得意でない
 - hooks が動く場所に居る: macOS は system ruby 2.6、homebrew 4.x、CI の ubuntu。Codex は同じ `hooks.json` のコマンドをそのまま実行する
 - JSON が標準ライブラリ。jq と python3 の依存が消え、要件は ruby と git だけになる
 - 例外が一箇所に集まる。`rescue` 一つで「何がコケたか」を拾って見せられる
@@ -66,3 +66,4 @@ tripwire の内部エラーに systemMessage を使わないのは、Stop での
 - 2026-10-30: Moody Blues レビュー（PR #10、NEEDS WORK）。実 transcript 391 本で旧新の判定は全件一致したが、`tool_reference` を未知型として拒否するため Stop のたびに hook error が出ることを指摘。既知型に追加、Codex の暗号化ツール出力と `transcript_path: null` は静かに通す、session-start は cwd が無くても規律エッセンスを出す、LANG=C の日本語パス、stderr の長さ上限、macOS system ruby の CI ジョブ、verification / bin/setup / design 01 の古い記述を直した。
 - 2026-10-31: Moody Blues 再検証（NEEDS WORK、残りは小さい）。暗号化出力で読むのを止めると後ろの異常が黙る → 最後まで読んでから `OpaqueEvidence`。変異テスト 17 個で守られていなかった修正にテストを足した（生の 0xFF、`\r` / U+2028 の ACK、`RUBYOPT=-w`）。想定外の例外でも規律エッセンスは出す。lint は `ruby -wc` に統一。
 - 2026-10-31: Moody Blues 再確認 COMMIT READY（df6a8fa）、CI 4 本緑。PR #10 を squash merge。Status を Active に。実機（Claude Code / Codex）での systemMessage / hook error 通知の見え方は実機確認待ち。
+- 2026-12-13: スタイルの既定言語を Bun（TypeScript）first へ移行（design 08、`mem_1ChxhixGtwqrxReDWyzehS`）。hooks は配布先での追加ランタイム非依存（macOS system ruby 2.6 互換）を優先し、移行トリガーが揃うまで当面 Ruby を据え置き。

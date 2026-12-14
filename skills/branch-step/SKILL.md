@@ -2,7 +2,7 @@
 name: branch-step
 description: ブランチ名は「今どのステージにいるか」だけを語る。ステージ = prefix（spike / exp / wip / review）、slug は wip 以降不変。git next / keep / drop / restack / sweep でステージを進め・載せ替え・回収し、spike はローカル専用。ブランチを切る・進める・PR を開く・畳むとき、ブランチ名で迷ったときに使う。
 metadata:
-  version: "1.3.0"
+  version: "1.3.1"
   tags: "git, branch, workflow, parallel-dev, kanban"
   source: "mem_1CfZvzMGQyyyQJLqyZMyR8 (設計と裁定), mem_1CfZz3aDDKfmVm7uRs6w9Z (図), mem_1ChaZvsLJYyCFvuyFAMCB9 (restack), mem_1Chw6agX3xjHVDdRndQ7Lm (sweep)"
 ---
@@ -117,4 +117,4 @@ git sweep --apply      # clean な worktree ごと安全回収
 
 ## 言語について
 
-bash で書いた（style の既定は Ruby）。git subcommand と pre-push hook は runtime 依存を持ち込まないことが要件。構文は `tests/test_branch_step.py` の `test_scripts_parse` が見る。
+bash で書いた（style の既定は Bun / TypeScript）。git subcommand と pre-push hook は runtime 依存を持ち込まないことが要件。構文は `tests/test_branch_step.py` の `test_scripts_parse` が見る。

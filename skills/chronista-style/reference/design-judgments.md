@@ -95,16 +95,16 @@
 
 ## 言語での表現
 
-| 概念 | Rust | Ruby |
-|------|------|------|
-| data | `struct` / `enum`（`#[derive(Clone)]`）。所有権が共有可変を防ぐ | `Data.define` / frozen な `Struct`、`freeze` した Hash |
-| calculations | 純粋な `fn`（`&mut` なし、I/O なし）。`&self` は読み取り専用 | `self` の状態を触らないメソッド、`module_function` |
-| actions | `async fn`、`&mut` を取る `fn`、I/O | I/O、`!` 付きの破壊的メソッド、外部 API 呼び出し |
-| コピーして返す | `.clone()` + 変更 + return | `dup` / `with`（`Data`）+ 変更 + return |
-| 信頼境界でのコピー | API 境界での `.clone()` / `.into()` | 入口で `dup.freeze`、`JSON.parse` 直後に整形 |
-| 層の下向き | モジュール階層、`pub` / `pub(crate)` | 名前空間、`private_constant` |
+| 概念 | Rust | TypeScript（Bun） |
+|------|------|-------------------|
+| data | `struct` / `enum`（`#[derive(Clone)]`）。所有権が共有可変を防ぐ | `readonly` プロパティの `type` / 判別共用体、`as const` |
+| calculations | 純粋な `fn`（`&mut` なし、I/O なし）。`&self` は読み取り専用 | 引数を破壊しない同期の純粋関数、`.map().filter()` の直線チェイン |
+| actions | `async fn`、`&mut` を取る `fn`、I/O | `async` 関数、`Bun.$` / `Bun.file` / `fetch` / 外部 API 呼び出し |
+| コピーして返す | `.clone()` + 変更 + return | `{ ...prev, field }` / `[...items, x]` で新しい値を返す |
+| 信頼境界でのコピー | API 境界での `.clone()` / `.into()` | `JSON.parse` / 外部入力を入口で検証・射影して型付きの値にする |
+| 層の下向き | モジュール階層、`pub` / `pub(crate)` | ES modules の `export` 境界（非公開は export しない） |
 
-Rust の所有権は、共有可変状態をコンパイル時に潰す。`&mut` の排他は Timeline の問題の多くを型で解く。Ruby にはその強制が無いので、`freeze` と「calculations は `self` を触らない」を自分で守る。
+Rust の所有権は、共有可変状態をコンパイル時に潰す。`&mut` の排他は Timeline の問題の多くを型で解く。TypeScript の `readonly` はコンパイル時の制約であり実行時には残らないため、信頼境界での整形と「calculations で引数を破壊しない」を自分で守る（既存の Ruby 資産では `freeze` と「`self` を触らない」で同じ規律を守る）。
 
 ---
 
