@@ -8,6 +8,14 @@
 
 ## [Unreleased]
 
+### Added
+- diagram 0.1.0: レポの構造（通信・データフロー・責務・配備）を調べ、図と地で階層を付けた編集できる構成図を作るスキルを追加。`.drawio` を編集用の正本、編集データ入りの軽量 SVG を閲覧用とし、明暗 2 テーマの書き出しと目視を受入れ項目にする。Creo UI の現行トークンと共通 Phosphor アイコンを読んで初版を起こす生成補助 `skills/diagram/scripts/diagram.ts`（Bun）、匿名化サンプル、回帰テスト、`docs/design/09-diagram-skill.md` を同梱。
+
+### Changed
+- spec-design-guide 3.1.0 / chronista-style 6.5.0: あとから人が直す構成図は `diagram` スキルへ案内（文中の小さな図は Mermaid のまま）。
+- 検証: lint は `skills/*/scripts/` の `.ts` を `bash -n` の対象から外し、CI に Bun を追加。
+- `.gitignore`: 隔離 worktree の置き場（`.vp/lanes/`・`.worktrees/`）を無視。
+
 ## [0.38.1] - 2026-12-14
 
 ### Changed

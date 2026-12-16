@@ -21,13 +21,14 @@ depends = ["deps"]
 run = "python -m unittest discover -s tests -v"
 
 [tasks.lint]
-description = "構文検査 — bash（bin・各スキルの scripts / hooks）と Ruby（hooks）"
+description = "構文検査 — bash（bin・各スキルの scripts / hooks）と Ruby（hooks）。Bun の .ts は tests が実行して確かめる"
 shell = "bash -c"
 # bash -n は最初の引数しか検査しないので、1 ファイルずつ回す
 run = """
 shopt -s nullglob
 rc=0
 for f in bin/setup bin/setup-windows bin/git-* bin/branch-step skills/*/scripts/* skills/*/hooks/*; do
+  case "$f" in *.ts) continue ;; esac
   bash -n "$f" || rc=1
 done
 for f in hooks/*.rb bin/repo-hygiene; do

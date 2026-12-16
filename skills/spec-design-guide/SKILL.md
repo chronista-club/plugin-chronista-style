@@ -2,7 +2,7 @@
 name: spec-design-guide
 description: spec（What & Why）・design（How）・guide（Usage）を docs/ に書き、コードと同じ PR で育てる Living Documentation の規律。設計に触れる変更のときに使う。
 metadata:
-  version: "3.0.0"
+  version: "3.1.0"
   tags: "documentation, spec, design, guide, living-documentation"
 ---
 
@@ -28,7 +28,7 @@ metadata:
 
 **spec**: Abstract（3 秒で分かる要約）→ Motivation（なぜ必要か）→ Scope（In / Out）→ Requirements
 
-**design**: Abstract（どの spec を実装するか）→ Architecture（構成。図が要るなら Mermaid）→ Data Model → Implementation
+**design**: Abstract（どの spec を実装するか）→ Architecture（構成。文中の小さな図は Mermaid、あとから人が直す構成図は `diagram` スキルで `docs/design/diagrams/` に）→ Data Model → Implementation
 
 **guide**: Overview → Prerequisites → Usage（手順）→ Troubleshooting
 
