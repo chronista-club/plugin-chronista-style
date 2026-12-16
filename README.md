@@ -27,6 +27,7 @@ Claude Code / Codex で共通の `skills/` を使う。導入・更新・MCP 接
 | `parallel-dev` | プロセス | 並列開発の道具選び。「隔離・出荷」2 層モデルで worktree / VP lane / stacked PR を判断 |
 | `branch-step` | プロセス | ブランチのステージ。`<stage>/<slug>`（spike / wip / review）を `git next` / `keep` / `drop` / `restack` / `sweep` で進める・回収する。spike はローカル専用 |
 | `spec-design-guide` | 文書 | spec（What & Why）・design（How）・guide（Usage）を `docs/` に書き、コードと同じ PR で育てる |
+| `diagram` | 文書 | レポの構造を調べ、図と地で階層を付けた編集できる構成図（`.drawio` 正本 + 閲覧用 SVG）を作り、書き出して目で確かめる |
 | `tdd` | 規律 | テストファーストで実装する RED-GREEN-REFACTOR サイクル |
 | `systematic-debugging` | 規律 | 根本原因を特定してから修正する 4 ステップデバッグ |
 | `verification` | 規律 | 証拠なき完了宣言を防ぐ。検証コマンド実行 → 出力確認 → 主張 |

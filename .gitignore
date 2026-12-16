@@ -8,6 +8,10 @@
 .github/copilot-instructions.md
 .github/instructions/
 
+# 隔離 worktree の置き場（parallel-dev の物理配置。中身は各 worktree の git が持つ）
+.vp/lanes/
+.worktrees/
+
 # Python hook/test bytecode
 __pycache__/
 
