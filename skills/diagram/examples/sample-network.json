@@ -3,20 +3,20 @@
     {
       "name": "01 Network",
       "nodes": [
-        { "id": "eyebrow", "kind": "text", "text": "SAMPLE SERVICE   /   NETWORK", "size": 16, "tone": "quiet", "bold": true, "x": 64, "y": 32, "w": 1200, "h": 24 },
+        { "id": "eyebrow", "kind": "text", "text": "SAMPLE SERVICE / NETWORK", "size": 16, "tone": "quiet", "bold": true, "x": 64, "y": 32, "w": 1200, "h": 24 },
         { "id": "title", "kind": "text", "text": "接続をたどる", "size": 44, "bold": true, "x": 64, "y": 76, "w": 1500, "h": 62 },
         { "id": "subtitle", "kind": "text", "text": "利用者 → 公開入口 → サービス → データの順に読む。", "size": 20, "tone": "sub", "x": 64, "y": 148, "w": 1540, "h": 30 },
         { "id": "page-no", "kind": "text", "text": "01 / 02", "size": 23, "tone": "quiet", "align": "right", "x": 1720, "y": 82, "w": 136, "h": 40 },
         { "id": "header-rule", "kind": "rect", "fill": "border-subtle", "radius": 0, "x": 64, "y": 208, "w": 1792, "h": 1 },
 
-        { "id": "app-host", "kind": "ground", "label": "APP HOST", "note": "公開 198.51.100.20   ·   内部 192.0.2.10", "x": 500, "y": 248, "w": 948, "h": 630 },
+        { "id": "app-host", "kind": "ground", "label": "APP HOST", "note": "公開 198.51.100.20 · 内部 192.0.2.10", "x": 500, "y": 248, "w": 948, "h": 630 },
         { "id": "data-host", "kind": "ground", "label": "DATA HOST", "note": "内部 192.0.2.30\nDB は非公開", "x": 1568, "y": 248, "w": 288, "h": 630 },
-        { "id": "containers", "kind": "ground", "fill": "emphasis", "label": "CONTAINERS  ·  rootless", "x": 1056, "y": 360, "w": 368, "h": 488 },
+        { "id": "containers", "kind": "ground", "fill": "emphasis", "label": "CONTAINERS · rootless", "x": 1056, "y": 360, "w": 368, "h": 488 },
 
         { "id": "client-head", "kind": "text", "text": "CLIENT", "size": 20, "tone": "sub", "bold": true, "x": 64, "y": 268, "w": 290, "h": 30 },
         { "id": "client-sub", "kind": "text", "text": "インターネットから接続", "size": 16, "tone": "quiet", "x": 64, "y": 306, "w": 290, "h": 24 },
-        { "id": "sync-label", "kind": "text", "text": "01   同期経路  /  計画", "size": 18, "tone": "accent", "bold": true, "x": 64, "y": 376, "w": 430, "h": 30 },
-        { "id": "web-label", "kind": "text", "text": "02   既存経路  /  稼働中", "size": 18, "tone": "sub", "bold": true, "x": 64, "y": 648, "w": 430, "h": 30 },
+        { "id": "sync-label", "kind": "text", "text": "01 同期経路 / 計画", "size": 18, "tone": "accent", "bold": true, "x": 64, "y": 376, "w": 430, "h": 30 },
+        { "id": "web-label", "kind": "text", "text": "02 既存経路 / 稼働中", "size": 18, "tone": "sub", "bold": true, "x": 64, "y": 648, "w": 430, "h": 30 },
 
         { "id": "sync-client", "kind": "card", "title": "同期クライアント", "body": "デスクトップ常駐\nCLI", "meta": "QUIC client", "icon": "devices", "accent": true, "x": 64, "y": 432, "w": 288, "h": 164 },
         { "id": "udp-proxy", "kind": "card", "title": "UDP proxy", "body": "stream 転送\nTLS は終端しない", "meta": "公開 :4433 / UDP", "icon": "plugs-connected", "accent": true, "x": 532, "y": 432, "w": 288, "h": 164 },
@@ -24,24 +24,24 @@
         { "id": "browser", "kind": "card", "title": "Web ブラウザ", "body": "app.example.com", "meta": "既存利用者", "icon": "browser", "x": 64, "y": 700, "w": 288, "h": 164 },
         { "id": "https-proxy", "kind": "card", "title": "HTTPS proxy", "body": "HTTPS :443 / TCP\n証明書を自動更新", "meta": "既存入口", "icon": "globe", "x": 532, "y": 700, "w": 288, "h": 164 },
         { "id": "web-app", "kind": "card", "title": "web app / API", "body": "既存の 2 サービス\nloopback でホストへ公開", "meta": "8101 / 8102", "icon": "tree-structure", "x": 1080, "y": 700, "w": 320, "h": 164 },
-        { "id": "db", "kind": "card", "title": "Database", "body": "namespace  sample\n非公開ネットワーク", "meta": ":5432 / TCP", "icon": "tray", "x": 1592, "y": 570, "w": 240, "h": 184 },
+        { "id": "db", "kind": "card", "title": "Database", "body": "namespace sample\n非公開ネットワーク", "meta": ":5432 / TCP", "icon": "tray", "x": 1592, "y": 570, "w": 240, "h": 184 },
 
-        { "id": "db-wire", "kind": "text", "text": "DB 接続\nTCP 5432", "size": 16, "tone": "accent", "x": 1456, "y": 440, "w": 104, "h": 48 },
-        { "id": "app-db-wire", "kind": "text", "text": "DB 接続\nTCP 5432", "size": 14, "tone": "quiet", "x": 1456, "y": 800, "w": 104, "h": 44 },
+        { "id": "db-wire", "kind": "text", "mono": true, "text": "DB 接続\nTCP 5432", "size": 16, "tone": "accent", "x": 1456, "y": 440, "w": 104, "h": 48 },
+        { "id": "app-db-wire", "kind": "text", "mono": true, "text": "DB 接続\nTCP 5432", "size": 14, "tone": "quiet", "x": 1456, "y": 800, "w": 104, "h": 44 },
 
         { "id": "notes", "kind": "rect", "fill": "surface", "stroke": "border-subtle", "x": 64, "y": 916, "w": 1792, "h": 176 },
         { "id": "dns-icon", "kind": "icon", "icon": "globe", "accent": true, "x": 88, "y": 944, "w": 24, "h": 24 },
         { "id": "dns-title", "kind": "text", "text": "名前と入口", "size": 20, "bold": true, "x": 128, "y": 940, "w": 460, "h": 28 },
-        { "id": "dns-detail", "kind": "text", "text": "sync.example.com  →  198.51.100.20\nDNS レコードは追加予定\nfirewall に UDP 4433 を追加", "size": 17, "tone": "sub", "x": 88, "y": 978, "w": 540, "h": 86 },
+        { "id": "dns-detail", "kind": "text", "mono": true, "text": "sync.example.com → 198.51.100.20\nDNS レコードは追加予定\nfirewall に UDP 4433 を追加", "size": 17, "tone": "sub", "x": 88, "y": 978, "w": 540, "h": 86 },
         { "id": "sep", "kind": "rect", "fill": "border-subtle", "radius": 0, "x": 664, "y": 940, "w": 1, "h": 128 },
         { "id": "schema-icon", "kind": "icon", "icon": "file-text", "x": 696, "y": 944, "w": 24, "h": 24 },
         { "id": "schema-title", "kind": "text", "text": "DB の準備", "size": 20, "bold": true, "x": 736, "y": 940, "w": 410, "h": 28 },
         { "id": "schema-detail", "kind": "text", "text": "同期ログ用の migration は未適用。\nbackup と復元予行を先に行う。", "size": 17, "tone": "sub", "x": 696, "y": 978, "w": 520, "h": 86 },
 
-        { "id": "footer", "kind": "text", "text": "匿名化したサンプル   |   実線 = 稼働中   /   破線 = 計画（未配備）   |   矢印は接続を始める向き", "size": 16, "tone": "quiet", "x": 64, "y": 1140, "w": 1600, "h": 28 }
+        { "id": "footer", "kind": "text", "text": "匿名化したサンプル | 実線 = 稼働中 / 破線 = 計画（未配備） | 矢印は接続を始める向き", "size": 16, "tone": "quiet", "x": 64, "y": 1140, "w": 1600, "h": 28 }
       ],
       "edges": [
-        { "id": "quic", "from": "sync-client", "to": "udp-proxy", "label": "QUIC + TLS 1.3\nUDP 4433", "planned": true, "exit": [1, 0.5], "entry": [0, 0.5] },
+        { "id": "quic", "from": "sync-client", "to": "udp-proxy", "label": "QUIC\nTLS 1.3\nUDP 4433", "planned": true, "exit": [1, 0.5], "entry": [0, 0.5] },
         { "id": "local-udp", "from": "udp-proxy", "to": "sync-server", "label": "UDP / loopback\n127.0.0.1:8105", "planned": true, "exit": [1, 0.5], "entry": [0, 0.5] },
         { "id": "sync-db", "from": "sync-server", "to": "db", "planned": true, "points": [[1496, 514], [1496, 616]], "exit": [1, 0.5], "entry": [0, 0.25] },
         { "id": "https", "from": "browser", "to": "https-proxy", "label": "HTTPS\nTCP 443", "exit": [1, 0.5], "entry": [0, 0.5] },
@@ -52,7 +52,7 @@
     {
       "name": "02 Operations",
       "nodes": [
-        { "id": "eyebrow", "kind": "text", "text": "SAMPLE SERVICE   /   OPERATIONS", "size": 16, "tone": "quiet", "bold": true, "x": 64, "y": 32, "w": 1200, "h": 24 },
+        { "id": "eyebrow", "kind": "text", "text": "SAMPLE SERVICE / OPERATIONS", "size": 16, "tone": "quiet", "bold": true, "x": 64, "y": 32, "w": 1200, "h": 24 },
         { "id": "title", "kind": "text", "text": "運用をたどる", "size": 44, "bold": true, "x": 64, "y": 76, "w": 1500, "h": 62 },
         { "id": "subtitle", "kind": "text", "text": "証明書・秘密情報・配備。データの経路を支える仕組みを分けて読む。", "size": 20, "tone": "sub", "x": 64, "y": 148, "w": 1540, "h": 30 },
         { "id": "page-no", "kind": "text", "text": "02 / 02", "size": 23, "tone": "quiet", "align": "right", "x": 1720, "y": 82, "w": 136, "h": 40 },
@@ -66,7 +66,7 @@
         { "id": "secrets", "kind": "card", "title": "秘密情報の保管庫", "body": "実行時に取得。Git・図・ログに値を残さない", "meta": "秘密情報の正本", "icon": "file-text", "x": 64, "y": 372, "w": 400, "h": 148 },
         { "id": "admin", "kind": "card", "title": "管理端末", "body": "検証済みの image を搬送", "meta": "SSH / TCP 22", "icon": "terminal", "x": 64, "y": 576, "w": 400, "h": 148 },
 
-        { "id": "footer", "kind": "text", "text": "匿名化したサンプル   |   実線 = 稼働中   /   破線 = 計画（未配備）   |   矢印は接続を始める向き", "size": 16, "tone": "quiet", "x": 64, "y": 1140, "w": 1600, "h": 28 }
+        { "id": "footer", "kind": "text", "text": "匿名化したサンプル | 実線 = 稼働中 / 破線 = 計画（未配備） | 矢印は接続を始める向き", "size": 16, "tone": "quiet", "x": 64, "y": 1140, "w": 1600, "h": 28 }
       ],
       "edges": [
         { "id": "acme", "from": "https-proxy", "to": "ca", "label": "HTTPS\nTCP 443", "planned": true, "exit": [1, 0.5], "entry": [0, 0.5] },

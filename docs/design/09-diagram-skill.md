@@ -30,9 +30,10 @@ Mermaid は残す。文中の小さな図は `spec-design-guide` のまま Merma
 Bun の単一ファイル（design 08 の既定）。`build <spec.json> --out <図.drawio> --creo-ui <dir>` の一つだけを持つ。
 
 - **入力は座標つきの JSON。** 配置を決めるのはモデルで、補助は draw.io の XML の形と、踏んだ地雷（アイコンの埋め方、明暗両用のアイコン色、改行の `&#10;`）を引き受ける。自動レイアウトは持たない
-- **色は名前で受ける。** `tone` / `fill` の名前を Creo UI のトークン（`tokens/color/themes/<theme>.json`）に引き、OKLCH を sRGB の hex に直す（draw.io の style は OKLCH を読めない）。フォントは `tokens/typography/family.json` の先頭、アイコンは `icons/catalog.json` に載っている名前だけ
+- **色は名前で受ける。** `tone` / `fill` の名前を Creo UI のトークン（`tokens/color/themes/<theme>.json`）に引き、OKLCH を sRGB の hex に直す（draw.io の style は OKLCH を読めない）。文字の書体は `tokens/typography/family.json` の先頭（Gen Interface JP）、アイコンは `icons/catalog.json` に載っている名前だけ
+- **等幅は UDEV Gothic 35NFLG。** card の `meta`・線のラベル・`mono: true` の text に使う。Creo UI の family トークンは root の一本だけで等幅の名前を持たない（スタックの 2 番目は `UDEV Gothic 35NF`）ので、この名前だけは補助の定数に置く（mako 裁定 2026-12-16「Gen Interface JP / UDEV Gothic 35NFLG (mono)で」）。Creo UI に等幅のトークンができたらそちらを読む
 - **Creo UI の場所は引数で受ける。** `--creo-ui` か `CREO_UI_DIR`。機械ごとの場所を決め打ちせず、無ければ取得方法を告げて止まる。Creo UI は公開 repo なので、どの環境でも `git clone` で揃う
-- **参照の整合は書く前に確かめる。** id の重複・線のつなぎ先・アイコン名を model の段階で検査して止める。draw.io は壊れた参照を黙って捨てるので、出来上がった XML を後から解析して探すより手前で止める方が直線的
+- **入力の形と参照の整合は書く前に確かめる。** JSON の形、色の名前（知らない名前や hex）、id の重複・線のつなぎ先・アイコン名を model の段階で検査し、どこが違うかを一行で告げて止める。要る入力（ライセンスを含む）を読み切ってから書き、途中で落ちて図だけが残る状態を作らない。draw.io は壊れた参照を黙って捨てるので、出来上がった XML を後から解析して探すより手前で止める方が直線的
 - **既存の出力を上書きしない。** `--force` 無しでは書かない。JSON は初版の足場で、起こした後の正本は `.drawio`（人が draw.io で直す）
 
 出来上がった `.drawio` を後から検査する道具は作らない。構文は draw.io の書き出しそのものが、見た目は書き出した PNG を人とモデルが見ることが検査になる。
@@ -52,7 +53,10 @@ Bun の単一ファイル（design 08 の既定）。`build <spec.json> --out <�
 - `--optimize-svg` で SVG が 1,420KB → 90KB。Quick Look（WebKit）で文字とアイコンの表示、明暗追従を確認
 - SVG から `drawio --export --format xml` で編集データ（cell の id・parent・style）が戻ることを確認
 
-未確認: 別マシンでのフォント fallback（Gen Interface JP が無い端末での幅）、Windows / Linux の draw.io、Creo UI を使わないプロジェクトでの運用。
+- スキル本文と `examples/`・`scripts/` だけを渡した別のエージェントが、Creo UI のトークンとアイコンの流れを 1 ページの図にできた（文字欠け・重なりの直し 0 回）。そのとき型定義を読まないと分からなかった項目（ページの大きさ、card の内部寸法、線の `exit` / `entry` / `points`、未確認の描き方、README に書くこと）は SKILL.md の「JSON の項目」ほかに足した
+- レビューで再現された欠陥（知らない色名が `undefined` のまま通る、ライセンスの読み込み前に図を書く、形の違う JSON で素の stack trace、弱い assertion）を、再現するテストを先に足してから直した
+
+未確認: draw.io の GUI で箱・線を選んで動かす操作、別マシンでのフォント fallback（Gen Interface JP が無い端末での幅）、Windows / Linux の draw.io、Creo UI を使わないプロジェクトでの運用。
 
 ## やってはいけない
 
@@ -64,4 +68,5 @@ Bun の単一ファイル（design 08 の既定）。`build <spec.json> --out <�
 
 ## Status log
 
+- 2026-12-16: 書体を Gen Interface JP / UDEV Gothic 35NFLG（等幅）の二つに決定（mako）。
 - 2026-12-16: `agent@creo-memories` からの handoff（`mem_1Ci4VqEaTtzpyM6JUfjEcv`）を受けて Draft。スキル本文・生成補助・匿名化サンプル・回帰テストを追加（`wip/diagram`）。

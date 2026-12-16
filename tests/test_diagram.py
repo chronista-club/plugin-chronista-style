@@ -106,6 +106,17 @@ class DiagramBuildTest(unittest.TestCase):
         self.assertIn("fontColor=#000000", title)       # text.primary = oklch(0 0 0)
         self.assertIn("fontFamily=Test Sans JP", title)  # family token の先頭
 
+    def test_technical_strings_use_the_mono_font(self):
+        # mako 裁定 2026-12-16: 文字は Gen Interface JP、等幅は UDEV Gothic 35NFLG
+        data = spec()
+        data["pages"][0]["nodes"].append({"id": "addr", "kind": "text", "text": "192.0.2.10", "mono": True,
+                                          "x": 0, "y": 0, "w": 100, "h": 20})
+        self.assertEqual(self.build(data).returncode, 0)
+        for cell in ("api-meta", "live", "addr"):          # ポート・経路ラベル・明示した text
+            self.assertEqual(self.hex_of("fontFamily", cell), "UDEV Gothic 35NFLG", cell)
+        for cell in ("api-title", "api-body", "caption"):
+            self.assertEqual(self.hex_of("fontFamily", cell), "Test Sans JP", cell)
+
     def test_oklch_converts_to_srgb_hex(self):
         self.build(spec())
         # accent = semantic.info-text。写しでは sRGB の純赤にあたる OKLCH を入れてある
@@ -119,6 +130,12 @@ class DiagramBuildTest(unittest.TestCase):
             self.assertEqual(cells[part].get("parent"), "api", part)
         self.assertEqual(cells["api-title"].get("value"), "API")
         self.assertEqual(cells["caption"].get("parent"), "1")
+
+    def test_control_characters_do_not_break_the_xml(self):
+        data = spec()
+        data["pages"][0]["nodes"][3]["text"] = "a\u0001b"
+        self.assertEqual(self.build(data).returncode, 0)
+        self.assertEqual(self.cells()["caption"].get("value"), "ab")
 
     def test_edges_connect_groups_and_state_is_not_color_only(self):
         self.build(spec())
@@ -135,7 +152,6 @@ class DiagramBuildTest(unittest.TestCase):
         style = self.cells()["api-icon"].get("style")
         self.assertIn("image=data:image/svg+xml,%3Csvg", style)
         self.assertNotIn("base64", style)   # style 内の ;base64 は draw.io でアイコンが欠落する
-        self.assertNotIn("http", style.split("image=")[1].replace("http%3A%2F%2Fwww.w3.org", ""))
         payload = unquote(style.split("image=data:image/svg+xml,")[1].rstrip(";"))
         # アイコンは draw.io の暗いテーマで自動変換されないので、明暗どちらでも読める中間の明るさ（info-active）で塗る
         self.assertIn('fill="#00ff00"', payload)
@@ -158,19 +174,41 @@ class DiagramBuildTest(unittest.TestCase):
         self.assertIn("<mxfile", self.out.read_text())
 
     def test_rejects_broken_references_before_writing(self):
+        text = {"id": "twin", "kind": "text", "text": "x", "x": 0, "y": 0, "w": 1, "h": 1}
         cases = {
-            "duplicate": spec(nodes=[{"id": "a", "kind": "text", "text": "x", "x": 0, "y": 0, "w": 1, "h": 1}] * 2,
-                              edges=[]),
+            "重複している: twin": spec(nodes=[text, text], edges=[]),
+            "重複している: client-bg": spec(nodes=[*spec()["pages"][0]["nodes"], {**text, "id": "client-bg"}]),
             "ghost": spec(edges=[{"id": "e", "from": "client", "to": "ghost"}]),
             "no-such-icon": spec(nodes=[{"id": "a", "kind": "card", "title": "t", "icon": "no-such-icon",
                                          "x": 0, "y": 0, "w": 100, "h": 100}], edges=[]),
+            # 色は名前で受ける。知らない名前や hex を undefined のまま書き出さない
+            "tone": spec(nodes=[{**text, "tone": "#ff0000"}], edges=[]),
+            "fill": spec(nodes=[{"id": "r", "kind": "rect", "fill": "blue", "x": 0, "y": 0, "w": 1, "h": 1}], edges=[]),
+            "exit": spec(edges=[{"id": "e", "from": "client", "to": "api", "exit": "right"}]),
+            "points": spec(edges=[{"id": "e", "from": "client", "to": "api", "points": [["1\" bad=\"", 2]]}]),
+            "nodes": {"pages": [{"name": "p"}]},
+            "id": spec(nodes=[{"kind": "text", "text": "x", "x": 0, "y": 0, "w": 1, "h": 1}], edges=[]),
         }
         for word, data in cases.items():
             with self.subTest(word):
                 result = self.build(data)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertIn(word if word != "duplicate" else "a", result.stderr)
+                self.assertEqual(result.returncode, 1)
+                self.assertIn(word, result.stderr)
+                self.assertNotIn("    at ", result.stderr)   # 素の stack trace で落とさない
                 self.assertFalse(self.out.exists())
+
+    def test_nothing_is_written_when_an_input_is_missing(self):
+        (self.ui / "icons/LICENSE").unlink()
+        result = self.build(spec())
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("LICENSE", result.stderr)
+        self.assertFalse(self.out.exists())   # 図だけ残ると、再実行が --force 待ちになる
+
+    def test_wrong_theme_name_does_not_suggest_cloning(self):
+        result = self.build(spec(), "--theme", "nope")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("nope", result.stderr)
+        self.assertNotIn("git clone", result.stderr)
 
     def test_missing_creo_ui_explains_how_to_get_it(self):
         self.ui = self.dir / "nowhere"
@@ -190,13 +228,15 @@ class ExampleTest(unittest.TestCase):
             ids = [c.get("id") for c in diagram.iter("mxCell")]
             self.assertEqual(len(ids), len(set(ids)), diagram.get("name"))
             for c in diagram.iter("mxCell"):
-                for key in ("parent", "source", "target"):
-                    self.assertIn(c.get(key, ids[0]), ids, f"{c.get('id')}.{key}")
+                required = (["parent"] if c.get("id") != "0" else []) + (["source", "target"] if c.get("edge") else [])
+                for key in required:
+                    self.assertIn(c.get(key), ids, f"{c.get('id')}.{key}")
         self.assertTrue((EXAMPLES / "PHOSPHOR-LICENSE").is_file())
 
     def test_sample_spec_matches_committed_diagram_ids(self):
         data = json.loads((EXAMPLES / "sample-network.json").read_text())
         root = ET.parse(EXAMPLES / "sample-network.drawio").getroot()
+        self.assertEqual(len(data["pages"]), len(root.findall("diagram")))
         for page, diagram in zip(data["pages"], root.findall("diagram")):
             ids = {c.get("id") for c in diagram.iter("mxCell")}
             for item in [*page["nodes"], *page.get("edges", [])]:

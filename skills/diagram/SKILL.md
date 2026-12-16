@@ -32,10 +32,10 @@ metadata:
 1. **視点を一つ決める。** 通信、データフロー、責務、配備 — 読み手が知りたい構造に合わせる。一枚に全部を載せない
 2. **調べる。** 設定・コード・実測から拾い、**確認した事実 / 計画 / 未確認**を分けて控える。未配備のものを稼働中として描かない
 3. **図と地を設計する。** 主役（サービスと主経路）を明瞭に、所属領域と補足を淡くする。詳細が主経路を邪魔するならページを分ける（例: Network / Operations。分け方は図の目的で決める）
-4. **経路に書く。** プロトコル・ポート・向き（接続を始める側から矢印）。状態は色だけで表さず、実線 = 稼働中 / 破線 = 計画のように線種と文言でも示し、凡例を図の中に置く
+4. **線に書く。** 何を書くかは視点で決まる — 通信ならプロトコル・ポート、データフローなら渡るものや走らせるコマンド。矢印の向きが何を表すか（接続を始める側から / データの流れる向き）も決めて、凡例に書く。状態は色だけで表さず、実線 = 稼働中 / 破線 = 計画のように線種でも示す。**未確認**は線種を増やさず、その箱か線の近くに「未確認」と文字で書く
 5. **`.drawio` に起こす。** 箱・文字・線・アイコンが別々に選べて、関連する部品は group になっていること
 6. **書き出して見る。** 下の「確かめる」を通す。XML が通るだけでは完成にしない
-7. **置く。** `.drawio`（正本）と SVG（閲覧用）、出典を書いた `README.md`、アイコンを使ったなら `PHOSPHOR-LICENSE` を `docs/design/diagrams/` に。design 文書から SVG を参照する
+7. **置く。** `docs/design/diagrams/` に `.drawio`（正本）、SVG（閲覧用）、`README.md`、アイコンを使ったなら `PHOSPHOR-LICENSE`（補助が図の隣に置く）。design 文書から SVG を参照する。`README.md` に書くのは: 各ページが何の視点か / 図と地の割り当てと凡例 / 調べた日と、事実・計画・未確認の別 / 使った Creo UI の revision と書体 / SVG を書き出し直すコマンド
 
 ## 図と地
 
@@ -56,12 +56,33 @@ bun <この SKILL.md のディレクトリ>/scripts/diagram.ts build <spec.json>
   --out docs/design/diagrams/<名前>.drawio --creo-ui <Creo UI の checkout>
 ```
 
-- JSON の書き方は [examples/sample-network.json](examples/sample-network.json) が実例（匿名化済み。起こした結果が [sample-network.drawio](examples/sample-network.drawio) と [sample-network.svg](examples/sample-network.svg)）。`nodes` は `card` / `ground` / `text` / `rect` / `icon`、`edges` は `from` / `to` に node の id、`planned: true` で破線。書いた順が重なりの順なので、`ground` を `card` より先に書く
-- 色は名前で指す（`tone`: ink / sub / quiet / accent / warn、`fill`: base / ground / emphasis / surface …）。hex を書かない。値は Creo UI の `tokens/color/themes/<theme>.json`（既定 `sora-light`）から読む
+- 実例は [examples/sample-network.json](examples/sample-network.json)（匿名化済み。起こした結果が [sample-network.drawio](examples/sample-network.drawio) と [sample-network.svg](examples/sample-network.svg)）。項目は下の「JSON の項目」
+- 色は名前で指す。hex を書かない（補助が止める）。値は Creo UI の `tokens/color/themes/sora-light.json` から読む。暗い表示は draw.io がこの明るい図から変換するので、`--theme` は既定のままでよい
 - **Creo UI の場所は決め打ちしない。** 手元の checkout を探して `--creo-ui`（または `CREO_UI_DIR`）で渡す。無ければ repo の外（scratch）に `git clone --depth 1` する。使った revision は補助の出力に出るので、図の `README.md` に控える
-- JSON は初版を作るための足場で、置き場は repo の外（scratch）。**起こした後の正本は `.drawio`**。補助は既存の出力を `--force` 無しでは上書きしない — 人が draw.io で開いて直している最中かもしれない。直しは draw.io か `.drawio` への直接編集で入れる
+- JSON は初版を作るための足場で、置き場は repo の外（scratch）。PNG を見て配置を直している間は、JSON を直して `--force` で起こし直してよい。**人に渡した後の正本は `.drawio`** — 補助が `--force` 無しで上書きしないのは、誰かが draw.io で開いて直している最中かもしれないから。そこから先の直しは draw.io か `.drawio` への直接編集で入れる
 - 参照の整合（id の重複、線のつなぎ先、アイコン名）は書き出す前に補助が止める。補助を使わずに書く・直すなら、同じ点を自分で確かめる
 - Creo UI を使わないプロジェクトでは、そのプロジェクトのデザイントークンに合わせて直接 `.drawio` を書く。この補助は Creo UI の形だけを読む
+
+### JSON の項目
+
+ページは `{ "name", "nodes", "edges", "width", "height" }`。大きさの既定は 1920 × 1200 で、収まらなければ `width` / `height` を書く。`nodes` は書いた順に重なる（`ground` を先、`card` を後）。どの node も `id` と `x` `y` `w` `h`（ページ上の座標）を持つ。
+
+| kind | 項目 | 描かれ方 |
+|---|---|---|
+| `card` | `title`、`body`、`meta`、`icon`、`accent` | 白い面の group。title は 1 行（24px、アイコンがあると 60px 右へ）。body は上から 66px の位置に 18px、meta は下端に等幅 15px。**body 2 行なら高さ 164 以上**、1 行なら 148。`accent: true` で枠・アイコン・meta が強調色 |
+| `ground` | `label`、`note`、`fill` | 淡い面の group。label は左上に 1 行、note はその下に 2 行まで。入れ子にするときは `fill: "emphasis"` で一段濃く。中に置いた card は子にならない（ground を動かしても付いてこない。draw.io で直すときは一緒に選んで動かす） |
+| `text` | `text`、`size`（既定 18）、`tone`、`bold`、`align`（left / center / right）、`mono` | 地の文字。見出し・区分のラベル・凡例・メモ |
+| `rect` | `fill`、`stroke`、`radius`、`dashed` | 罫線（高さ 1）やメモ欄の面 |
+| `icon` | `icon`、`accent` | アイコン単体 |
+
+線は `{ "id", "from", "to", "label", "planned", "tone", "exit", "entry", "points" }`。
+
+- `from` / `to` は `nodes` に書いた id（card でも ground でもよい。`<id>-bg` のような部品は指せない）
+- `planned: true` で破線・強調色。`tone` で色だけ変えられる
+- `exit` / `entry` は箱のどこから出てどこに入るか（`[1, 0.5]` = 右辺の中央、`[0.5, 0]` = 上辺の中央）。`points` は経由点（ページ上の座標）。線が重なるときは経由点で分ける
+- 箱と箱のあいだは 180px 以上あけると、2 行のラベルを載せても線種が読める。長いラベルは改行（`\n`）で縦に積むか、行き先の card の meta に移す
+
+名前で指すもの: `tone` = ink / sub / quiet / accent / warn、`fill`・`stroke` = none / base / ground / emphasis / surface / accent-subtle / border / border-subtle、`icon` = `<Creo UI>/icons/catalog.json` の `name`。文字列の中の連続した空白は 1 つに詰めて描かれる。
 
 ## 書き出す
 
@@ -85,7 +106,7 @@ drawio --export --format png --theme dark  --border 32 --page-index 1 --output <
 - [ ] 線とラベルが、箱や他のラベルに重なっていない。短い線にラベルを載せて線種が読めなくなっていない
 - [ ] アイコンが全部出ている
 - [ ] 明るいテーマと暗いテーマの両方で、文字・線・アイコンが読める
-- [ ] 稼働中 / 計画 / 未確認が、色を消しても区別できる。凡例がある
+- [ ] 稼働中 / 計画が線種で、未確認が文字で区別できる（色を消しても読める）。凡例がある
 - [ ] draw.io で開いて、箱・文字・線・アイコンを一つずつ選べる。箱を動かすと線が付いてくる
 - [ ] SVG から編集データを戻せる（`drawio --export --format xml --uncompressed --output <scratch>/back.xml <図.svg>` が図の XML を返す）
 - [ ] 実在の秘密情報が載っていない。公開 repo に置く図は、アドレス・ホスト名・運用の詳細を載せてよいか見直す
@@ -104,4 +125,11 @@ drawio --export --format png --theme dark  --border 32 --page-index 1 --output <
 
 ## フォント
 
-文字は Creo UI の `tokens/typography/family.json` の先頭（現行 Gen Interface JP）を指定する。見る端末に無ければ代替フォントで表示され、幅が変わる。図の `README.md` に一言書いておく。
+書体は二つだけ使う。
+
+| 用途 | 書体 | どこに |
+|---|---|---|
+| 文字 | **Gen Interface JP**（Creo UI の `tokens/typography/family.json` の先頭） | 見出し・名前・説明 |
+| 等幅 | **UDEV Gothic 35NFLG** | プロトコル・ポート・アドレス・コマンドなど、一字ずつ読む文字列 |
+
+補助は card の `meta` と線のラベルを等幅で描く。`text` は `"mono": true` を付けたものが等幅になる。見る端末に書体が無ければ代替フォントで表示され、幅が変わる。図の `README.md` に一言書いておく。

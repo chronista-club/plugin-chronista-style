@@ -6,7 +6,7 @@
 // 色・文字・アイコンは Creo UI の現行トークンと共通 Phosphor カタログから読む（ここに写しを持たない）。
 // 起こした後の正本は .drawio。人が draw.io で直したものを黙って上書きしないよう、既存の出力は --force 無しでは書かない。
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 // ── data ────────────────────────────────────────────────────────────────
@@ -16,9 +16,10 @@ type Tone = "ink" | "sub" | "quiet" | "accent" | "warn";
 type Fill = "none" | "base" | "ground" | "emphasis" | "surface" | "accent-subtle" | "border" | "border-subtle";
 
 type Node = Box & { id: string } & (
+  // card の meta（ポート・アドレスなど）と線のラベルは等幅で描く。text は mono: true で等幅
   | { kind: "card"; title: string; body?: string; meta?: string; icon?: string; accent?: boolean }
   | { kind: "ground"; label?: string; note?: string; fill?: Fill }
-  | { kind: "text"; text: string; size?: number; tone?: Tone; bold?: boolean; align?: "left" | "center" | "right" }
+  | { kind: "text"; text: string; size?: number; tone?: Tone; bold?: boolean; align?: "left" | "center" | "right"; mono?: boolean }
   | { kind: "rect"; fill?: Fill; stroke?: Fill; radius?: number; dashed?: boolean }
   | { kind: "icon"; icon: string; accent?: boolean }
 );
@@ -58,6 +59,9 @@ const FILL_TOKEN: Record<Exclude<Fill, "none">, [string, string]> = {
 // 埋め込んだ SVG は draw.io の暗いテーマで自動変換されない（文字と線は変換される）。
 // アイコンだけは明暗どちらの地でも読める中間の明るさのトークンで塗る。
 const ICON_TOKEN = { accent: ["semantic", "info-active"], neutral: ["text", "tertiary"] } satisfies Record<string, [string, string]>;
+// 等幅の書体。Creo UI の family トークンは root の一本（sans）だけで等幅の名前を持たないので、ここに置く。
+// mako 裁定 2026-12-16: 図の文字は Gen Interface JP、等幅は UDEV Gothic 35NFLG。
+const MONO_FONT = "UDEV Gothic 35NFLG";
 const CREO_UI_HINT =
   "Creo UI の checkout が要る。手元にあればその場所を --creo-ui（または CREO_UI_DIR）で渡す。" +
   "無ければ repo の外に取得する: git clone --depth 1 https://github.com/chronista-club/creo-ui <scratch>/creo-ui";
@@ -87,9 +91,9 @@ export function oklchToHex(value: string): string {
   return "#" + linear.map(channel).join("");
 }
 
-const textStyle = (t: Theme, size: number, tone: Tone, bold = false, align = "left") =>
+const textStyle = (t: Theme, size: number, tone: Tone, bold = false, align = "left", mono = false) =>
   `text;html=0;whiteSpace=wrap;overflow=hidden;strokeColor=none;fillColor=none;align=${align};verticalAlign=middle;` +
-  `fontFamily=${t.font};fontSize=${size};fontColor=${t.tone[tone]};fontStyle=${bold ? 1 : 0};spacing=0;`;
+  `fontFamily=${mono ? MONO_FONT : t.font};fontSize=${size};fontColor=${t.tone[tone]};fontStyle=${bold ? 1 : 0};spacing=0;`;
 
 const rectStyle = (fill: string, stroke: string, radius = 16, dashed = false) =>
   `rounded=1;absoluteArcSize=1;arcSize=${radius};fillColor=${fill};strokeColor=${stroke};strokeWidth=1;` +
@@ -117,7 +121,7 @@ function nodeCells(t: Theme, n: Node): Cell[] {
         ...(n.icon ? [part("icon", iconStyle(t, n.icon, n.accent), at(20, 22, 28, 28))] : []),
         part("title", textStyle(t, 24, "ink", true), at(left, 20, n.w - left - 16, 38), n.title),
         ...(n.body ? [part("body", textStyle(t, 18, "sub"), at(20, 66, n.w - 40, n.h - 112), n.body)] : []),
-        ...(n.meta ? [part("meta", textStyle(t, 15, n.accent ? "accent" : "quiet"), at(20, n.h - 34, n.w - 40, 22), n.meta)] : []),
+        ...(n.meta ? [part("meta", textStyle(t, 15, n.accent ? "accent" : "quiet", false, "left", true), at(20, n.h - 34, n.w - 40, 22), n.meta)] : []),
       ];
     }
     case "ground":
@@ -129,7 +133,7 @@ function nodeCells(t: Theme, n: Node): Cell[] {
       ];
     case "text":
       return [{ id: n.id, parent: "1", box: outer, value: n.text,
-                style: textStyle(t, n.size ?? 18, n.tone ?? "ink", n.bold, n.align) }];
+                style: textStyle(t, n.size ?? 18, n.tone ?? "ink", n.bold, n.align, n.mono) }];
     case "rect":
       return [{ id: n.id, parent: "1", box: outer,
                 style: rectStyle(t.fill[n.fill ?? "none"], t.fill[n.stroke ?? "none"], n.radius, n.dashed) }];
@@ -147,16 +151,47 @@ function edgeCell(t: Theme, base: string, e: Edge): Cell {
     id: e.id, parent: "1", value: e.label ?? "", source: e.from, target: e.to, points: e.points,
     style:
       `edgeStyle=orthogonalEdgeStyle;rounded=1;arcSize=12;jettySize=auto;html=0;endArrow=block;endFill=1;` +
-      `strokeWidth=${e.planned ? 2.5 : 1.6};strokeColor=${color};fontFamily=${t.font};fontSize=17;fontColor=${color};` +
+      `strokeWidth=${e.planned ? 2.5 : 1.6};strokeColor=${color};fontFamily=${MONO_FONT};fontSize=16;fontColor=${color};` +
       `labelBackgroundColor=${base};dashed=${e.planned ? 1 : 0};dashPattern=7 5;${anchor("exit")}${anchor("entry")}`,
   };
 }
 
-/** 書き出す前に参照の整合を確かめる。draw.io は壊れた参照を黙って捨てるので、ここで止める。 */
-function pageCells(t: Theme, page: Page): Cell[] {
+const isNumber = (v: unknown) => typeof v === "number" && Number.isFinite(v);
+const isPair = (v: unknown) => Array.isArray(v) && v.length === 2 && v.every(isNumber);
+
+/** JSON の形を確かめる。違っていたら、どこが違うかを一行で告げて止める（素の例外で落とさない）。 */
+function checkShape(page: Page, index: number): void {
+  const where = typeof page?.name === "string" ? page.name : fail(`pages[${index}] に name が無い`);
+  if (!Array.isArray(page.nodes)) fail(`${where}: nodes が配列でない`);
+  if (page.edges !== undefined && !Array.isArray(page.edges)) fail(`${where}: edges が配列でない`);
+  for (const key of ["width", "height"] as const)
+    if (page[key] !== undefined && !isNumber(page[key])) fail(`${where}: ${key} は数で書く`);
+
+  const tones = Object.keys(TONE_TOKEN), fills = ["none", ...Object.keys(FILL_TOKEN)];
+  const strings = ["text", "title", "body", "meta", "label", "note", "icon", "from", "to"];
+  for (const item of [...page.nodes, ...(page.edges ?? [])] as Record<string, unknown>[]) {
+    if (typeof item?.id !== "string" || !item.id) fail(`${where}: id の無い要素がある: ${JSON.stringify(item)}`);
+    // 色は名前で受ける。知らない名前や hex は、undefined のまま style に入る前にここで止める
+    for (const [key, allowed] of [["tone", tones], ["fill", fills], ["stroke", fills]] as const)
+      if (item[key] !== undefined && !allowed.includes(item[key] as string))
+        fail(`${where}: ${item.id} の ${key} は名前で指す（${allowed.join(" / ")}）。書かれていたのは ${item[key]}`);
+    for (const key of strings)
+      if (item[key] !== undefined && typeof item[key] !== "string") fail(`${where}: ${item.id} の ${key} は文字列で書く`);
+  }
   for (const n of page.nodes)
     for (const key of ["x", "y", "w", "h"] as const)
-      if (typeof n[key] !== "number") fail(`${page.name}: ${n.id} に ${key} が無い`);
+      if (!isNumber(n[key])) fail(`${where}: ${n.id} の ${key} は数で書く`);
+  for (const e of page.edges ?? []) {
+    for (const key of ["exit", "entry"] as const)
+      if (e[key] !== undefined && !isPair(e[key])) fail(`${where}: 線 ${e.id} の ${key} は [x, y]（0..1 の数）で書く`);
+    if (e.points !== undefined && !(Array.isArray(e.points) && e.points.every(isPair)))
+      fail(`${where}: 線 ${e.id} の points は [[x, y], …]（ページ上の座標）で書く`);
+  }
+}
+
+/** 書き出す前に参照の整合を確かめる。draw.io は壊れた参照を黙って捨てるので、ここで止める。 */
+function pageCells(t: Theme, page: Page, index: number): Cell[] {
+  checkShape(page, index);
   const nodes = page.nodes.flatMap((n) => nodeCells(t, n));
   const edges = (page.edges ?? []).map((e) => edgeCell(t, t.fill.base, e));
   const top = new Set(page.nodes.map((n) => n.id));
@@ -171,8 +206,9 @@ function pageCells(t: Theme, page: Page): Cell[] {
   return [...nodes, ...edges];
 }
 
+// XML 1.0 に書けない制御文字は落とす（タブと改行は残す）
 const xml = (s: string) =>
-  s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("\n", "&#10;");
+  s.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("\n", "&#10;");
 
 function cellXml(c: Cell): string {
   const attrs = [`id="${xml(c.id)}"`, `value="${xml(c.value ?? "")}"`, `style="${xml(c.style)}"`, `parent="${xml(c.parent)}"`];
@@ -188,8 +224,8 @@ function cellXml(c: Cell): string {
 }
 
 export function render(t: Theme, spec: Spec): { text: string; cells: number; icons: number } {
-  if (!spec.pages?.length) fail("pages が空");
-  const pages = spec.pages.map((page) => ({ page, cells: pageCells(t, page) }));
+  if (!Array.isArray(spec?.pages) || !spec.pages.length) fail("pages が空");
+  const pages = spec.pages.map((page, i) => ({ page, cells: pageCells(t, page, i) }));
   const body = pages.map(({ page, cells }, i) => {
     const [w, h] = [page.width ?? 1920, page.height ?? 1200];
     return `<diagram name="${xml(page.name)}" id="page-${i + 1}">` +
@@ -208,11 +244,14 @@ export function render(t: Theme, spec: Spec): { text: string; cells: number; ico
 // ── actions ─────────────────────────────────────────────────────────────
 
 function loadTheme(creoUi: string, name: string): Theme {
+  const themes = join(creoUi, "tokens/color/themes");
+  if (!existsSync(themes)) fail(`${creoUi} は Creo UI の checkout に見えない（${themes} が無い）。${CREO_UI_HINT}`);
   const read = (path: string) => {
     const full = join(creoUi, path);
-    if (!existsSync(full)) fail(`${full} が無い。${CREO_UI_HINT}`);
-    return readFileSync(full, "utf8");
+    return existsSync(full) ? readFileSync(full, "utf8") : fail(`${full} が無い`);
   };
+  const names = readdirSync(themes).filter((f) => f.endsWith(".json")).map((f) => f.slice(0, -5));
+  if (!names.includes(name)) fail(`テーマ ${name} は Creo UI に無い。使える名前: ${names.join(", ")}`);
   const tokens = JSON.parse(read(`tokens/color/themes/${name}.json`)).color.themes[name];
   const hex = ([group, key]: [string, string]) =>
     oklchToHex(tokens[group]?.[key]?.$value ?? fail(`トークン ${group}.${key} が ${name} に無い`));
@@ -240,12 +279,17 @@ function build(args: string[]): string {
   if (existsSync(out!) && !args.includes("--force"))
     fail(`${out} は既にある。draw.io での編集を消さないよう書かない。初版を作り直すなら --force`);
 
+  if (!existsSync(source!)) fail(`${source} が無い`);
   const rendered = render(loadTheme(resolve(creoUi), flag("--theme") ?? "sora-light"), JSON.parse(readFileSync(source!, "utf8")));
+  // 要る入力を読み切ってから書く。途中で落ちて図だけが残ると、再実行が --force 待ちになる
+  const licensePath = join(creoUi, "icons/LICENSE");
+  const license = !rendered.icons ? null
+    : existsSync(licensePath) ? readFileSync(licensePath) : fail(`${licensePath} が無い（アイコンのライセンスを図の隣に置けない）`);
   mkdirSync(dirname(resolve(out!)), { recursive: true });
   writeFileSync(out!, rendered.text);
-  if (rendered.icons)
-    writeFileSync(join(dirname(resolve(out!)), "PHOSPHOR-LICENSE"), readFileSync(join(creoUi, "icons/LICENSE")));
-  const revision = Bun.spawnSync(["git", "-C", creoUi, "rev-parse", "--short", "HEAD"]).stdout.toString().trim();
+  if (license) writeFileSync(join(dirname(resolve(out!)), "PHOSPHOR-LICENSE"), license);
+  let revision = "";
+  try { revision = Bun.spawnSync(["git", "-C", creoUi, "rev-parse", "--short", "HEAD"]).stdout.toString().trim(); } catch {}
   return `${out}: ${rendered.cells} cells / ${rendered.icons} icons（Creo UI ${revision || "revision 不明"}）`;
 }
 
