@@ -132,4 +132,4 @@ drawio --export --format png --theme dark  --border 32 --page-index 1 --output <
 | 文字 | **Gen Interface JP**（Creo UI の `tokens/typography/family.json` の先頭） | 見出し・名前・説明 |
 | 等幅 | **UDEV Gothic 35NFLG** | プロトコル・ポート・アドレス・コマンドなど、一字ずつ読む文字列 |
 
-補助は card の `meta` と線のラベルを等幅で描く。`text` は `"mono": true` を付けたものが等幅になる。見る端末に書体が無ければ代替フォントで表示され、幅が変わる。図の `README.md` に一言書いておく。
+補助は card の `meta` と線のラベルを等幅で描く。`text` は `"mono": true` を付けたものが等幅になる。指定書体が無い端末ではシステムフォントへフォールバックする。本文は `Gen Interface JP, system-ui, sans-serif`、等幅は `UDEV Gothic 35NFLG, ui-monospace, monospace`。フォントを追加インストールしなくても読めることを目指すが、字幅は変わり得るので余白を取り、図の `README.md` に一言書いておく。

@@ -113,9 +113,9 @@ class DiagramBuildTest(unittest.TestCase):
                                           "x": 0, "y": 0, "w": 100, "h": 20})
         self.assertEqual(self.build(data).returncode, 0)
         for cell in ("api-meta", "live", "addr"):          # ポート・経路ラベル・明示した text
-            self.assertEqual(self.hex_of("fontFamily", cell), "UDEV Gothic 35NFLG", cell)
+            self.assertEqual(self.hex_of("fontFamily", cell), "UDEV Gothic 35NFLG, ui-monospace, monospace", cell)
         for cell in ("api-title", "api-body", "caption"):
-            self.assertEqual(self.hex_of("fontFamily", cell), "Test Sans JP", cell)
+            self.assertEqual(self.hex_of("fontFamily", cell), "Test Sans JP, system-ui, sans-serif", cell)
 
     def test_oklch_converts_to_srgb_hex(self):
         self.build(spec())
