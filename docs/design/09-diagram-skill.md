@@ -1,6 +1,6 @@
 # 09. diagram — 図と地に基づく、編集できる構成図スキル
 
-> **Status**: Draft
+> **Status**: Active
 > **Related**: `mem_1Ci4VnncTr6uNKpu4m1XRd`（採用方針）、`mem_1Ci4VofdYTg5B4B1rVNzP9`（アクション）、`mem_1Ci4VqEaTtzpyM6JUfjEcv`（実例と知見の引き継ぎ）、design 08（Bun first）
 > **対象**: `skills/diagram/SKILL.md`, `skills/diagram/scripts/diagram.ts`, `skills/diagram/examples/`, `tests/test_diagram.py`, `skills/spec-design-guide/SKILL.md`
 
@@ -68,5 +68,6 @@ Bun の単一ファイル（design 08 の既定）。`build <spec.json> --out <�
 
 ## Status log
 
+- 2026-12-16: PR #21 を nightly に squash merge（`55ed32d`）し Active。GUI の編集操作と別端末のフォント表示は実機確認待ち。
 - 2026-12-16: 書体を Gen Interface JP / UDEV Gothic 35NFLG（等幅）の二つに決定（mako）。
 - 2026-12-16: `agent@creo-memories` からの handoff（`mem_1Ci4VqEaTtzpyM6JUfjEcv`）を受けて Draft。スキル本文・生成補助・匿名化サンプル・回帰テストを追加（`wip/diagram`）。
