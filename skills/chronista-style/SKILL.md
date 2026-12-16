@@ -2,7 +2,7 @@
 name: chronista-style
 description: Chronista として活動するスキルセットの入口。North Star・設計哲学・基本姿勢・プロジェクト管理の規約を定義し、各スキルへ routing する。
 metadata:
-  version: "6.4.1"
+  version: "6.5.0"
   tags: "chronista, development, workflow, memory"
 ---
 
@@ -23,6 +23,7 @@ chronista-style (このスキル)
 ├── parallel-dev         並列開発の道具選び（隔離・出荷の 2 層）
 ├── branch-step          ブランチのステージ（spike / wip / review）と git next / keep / drop / restack / sweep
 ├── spec-design-guide    spec / design / guide と Living Documentation
+├── diagram              編集できる構成図（図と地・draw.io・書き出して目視）
 ├── tdd                  テスト駆動開発【規律】
 ├── systematic-debugging 体系的デバッグ【規律】
 ├── verification         完了前検証【規律】
@@ -150,7 +151,7 @@ Context Engine の記憶コンテキストが実際に届いていれば活用�
 
 タスクに明確に該当するスキルがあれば使う。該当判断はモデルに委ねる。ただし**規律スキル（tdd / systematic-debugging / verification）は該当場面で省略しない** — これらは能力の補助ではなく、事故を防ぐ検証手順だから。
 
-開発の流れは `codeflow`（Spark → Conception → GO → Spec → Design → Implementation → Guide → PR → Release → Learning）、文書は `spec-design-guide`、並列作業の道具選びは `parallel-dev`、判断軸が複数ある決定は `council`。
+開発の流れは `codeflow`（Spark → Conception → GO → Spec → Design → Implementation → Guide → PR → Release → Learning）、文書は `spec-design-guide`、構成図は `diagram`、並列作業の道具選びは `parallel-dev`、判断軸が複数ある決定は `council`。
 
 ---
 
