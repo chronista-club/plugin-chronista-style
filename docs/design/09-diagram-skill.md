@@ -71,6 +71,7 @@ Bun の単一ファイル（design 08 の既定）。`build <spec.json> --out <�
 
 ## Status log
 
+- 2026-12-16: v0.39.0 に diagram スキルとシステムフォントへのフォールバックを同梱。
 - 2026-12-16: mako「Systemフォントに最終的にfallbackがいいと思う」を反映。本文・等幅のフォールバックを生成補助とサンプルに追加。
 - 2026-12-16: PR #21 を nightly に squash merge（`55ed32d`）し Active。GUI の編集操作と別端末のフォント表示は実機確認待ち。
 - 2026-12-16: 書体を Gen Interface JP / UDEV Gothic 35NFLG（等幅）の二つに決定（mako）。
