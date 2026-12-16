@@ -61,7 +61,7 @@ const FILL_TOKEN: Record<Exclude<Fill, "none">, [string, string]> = {
 const ICON_TOKEN = { accent: ["semantic", "info-active"], neutral: ["text", "tertiary"] } satisfies Record<string, [string, string]>;
 // 等幅の書体。Creo UI の family トークンは root の一本（sans）だけで等幅の名前を持たないので、ここに置く。
 // mako 裁定 2026-12-16: 図の文字は Gen Interface JP、等幅は UDEV Gothic 35NFLG。
-const MONO_FONT = "UDEV Gothic 35NFLG";
+const MONO_FONT = "UDEV Gothic 35NFLG, ui-monospace, monospace";
 const CREO_UI_HINT =
   "Creo UI の checkout が要る。手元にあればその場所を --creo-ui（または CREO_UI_DIR）で渡す。" +
   "無ければ repo の外に取得する: git clone --depth 1 https://github.com/chronista-club/creo-ui <scratch>/creo-ui";
@@ -263,7 +263,7 @@ function loadTheme(creoUi: string, name: string): Theme {
     tone: map(TONE_TOKEN),
     fill: { none: "none", ...map(FILL_TOKEN) },
     iconInk: map(ICON_TOKEN),
-    font: family.split(",")[0].trim().replace(/^['"]|['"]$/g, ""),
+    font: `${family.split(",")[0].trim().replace(/^['"]|['"]$/g, "")}, system-ui, sans-serif`,
     icon: (icon) =>
       known.includes(icon) ? read(`icons/svg/${icon}.svg`)
         : fail(`アイコン ${icon} は Creo UI のカタログに無い。使える名前: ${known.join(", ")}`),
