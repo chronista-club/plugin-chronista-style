@@ -3,7 +3,7 @@ name: codeflow
 description: Spark（想起）から Conception（構想）を経て GO で作業に切り替え、Spec / Design / Guide をコードと同じ PR で育てる開発フロー
 metadata:
   tags: "development, workflow, sdg, spark, conception, second-opinion"
-  version: "4.9.0"
+  version: "4.10.0"
 ---
 
 # Code Flow Skill
@@ -99,6 +99,8 @@ team-b の判定は固定の文字列ではなく、レビュー対象・結論�
 マージは squash（`chronista-style` ルートの「ブランチ運用」）。マージしたら `git sweep --apply`（または worktree 削除 + prune）で作業場を畳み、アクションを閉じる（`complete_todo`）。design の Status を `Draft` から `Active` に進め、Status log に一行。役目を終えた旧文書があれば同じ PR で `git rm` する（アーカイブを working tree に残さない）。
 
 実機・物理機材・試聴など自動テスト外の検収が要る変更は、`verification` 規律を守りつつ出荷パイプラインを止めないよう **自動検証出荷と実機検収キューを非同期分離** する — 自動検証＋レビュー通過で PR を出荷し、アクションを閉じずに実機確認待ちとして Thread の `waiting` へ移し、実機確認完了後に閉じる（詳細は `creo-memories` スキル参照。未接続時は PR のチェックリスト等で追跡）。
+
+trunk（`nightly`）へマージした節目では、あわせて **依存鮮度トリアージ（Deps Triage）** を行う（検知・除外対象の具体コマンドは各プロジェクト側に委譲し、差分が無ければ即終了）。**内製ライブラリ（`@chronista-club/*` / `club-*` 等）は cooldown 0 日で即時最新追従、外部ライブラリは短期 cooldown（標準 3 日）** を基準に更新を検知し、`chore(deps)` アクションを起票して隔離環境で検証する — プロジェクトの形式検証・CI がすべて通る更新はそのまま PR 作成から trunk への squash merge・アクション完了まで自動完走し、検証失敗または移行・設計判断が要る更新（メジャー更新・破壊変更・ランタイム非互換等）は緑の更新と切り離して原因と判断事項を記した Open PR（＋未完アクション）として残す。
 
 ### Release（リリース & 配布・条件付き）
 
