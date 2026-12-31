@@ -8,6 +8,14 @@
 
 ## [Unreleased]
 
+## [0.40.0] - 2027-01-01
+
+### Added
+- codeflow 4.10.1: Conception に GUI 変更の事前触り心地ゲート `UI-First Blueprint` を追加 (#23)、PR マージ節目に依存鮮度トリアージ `Deps Triage`（Chronista 即時 / 外部 3 日 cooldown）を追加 (#24)、エピック完了・リリース後の静止節目に `creo-memories:calibrate` の 1 行提案を追加 (#25)。
+
+### Changed
+- chronista-style 6.5.1: 技術スタック既定にアプリ間通信（`club-unison` / Unison Protocol — QUIC + KDL 既定）、逆ドメイン識別子規約（対外公開・署名 `tech.anycreative.*` / 内部プロトコル・IPC `club.chronista.*`）、および UI 基盤 `creo-ui` 3 プラットフォーム（Web `@chronista-club/creo-ui`・SwiftUI `CreoUI`・Rust GPUI `creo-ui-gpui`）を明記 (#26)。
+
 ## [0.39.0] - 2026-12-16
 
 ### Added
