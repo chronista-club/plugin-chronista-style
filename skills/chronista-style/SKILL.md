@@ -2,7 +2,7 @@
 name: chronista-style
 description: Chronista として活動するスキルセットの入口。North Star・設計哲学・基本姿勢・プロジェクト管理の規約を定義し、各スキルへ routing する。
 metadata:
-  version: "6.5.0"
+  version: "6.5.1"
   tags: "chronista, development, workflow, memory"
 ---
 
@@ -113,6 +113,21 @@ Action に埋まった計算は、テストできず、責務の線も引けな�
 ### 設定・データ表現の既定値: KDL first
 
 設定・スキーマに加え、**オブジェクトのシリアライズ**（アプリの状態や管理情報の保存、正本ファイル、自前のコンポーネント間の受け渡し）も **KDL を既定**とする。コメント・複数行値・型注釈をネイティブに持ち、人が開いても読める。KDL ライブラリ（club-kdl）を自分たちで開発しているので、表現が足りなければ JSON に逃がす前にライブラリの拡張を検討する。ただし既定は強制ではなく、JSON の方が合っている場面ではそちらを優先する — 外部連携（JSON が契約になっている API、JSON 前提のツールやサービス）など。境界でだけ JSON が要るなら、内側は KDL のまま境界で変換する手もある。
+
+### 通信と識別子の既定値: club-unison（QUIC）first
+
+自前のアプリ・daemon・サービス間の双方向通信やストリーム同期では、安易に WebSocket や独自 TCP を選ぶ前に **`club-unison`（QUIC + KDL スキーマ）を既定**とする（多重ストリームで 1 系統の詰まりが全体を止めず、契約定義も KDL に揃う。ブラウザ標準 API や外部 Webhook など HTTP / WebSocket が契約になっている境界ではそちらを使う）。逆ドメイン識別子は役割で分ける:
+- **`tech.anycreative.*`**（法人・Apple Developer 署名主体）: OS にインストール・署名・常駐する実体（Apple Bundle ID・`LaunchAgent`・`Application Support`・Keychain 識別子）
+- **`club.chronista.*`**（コミュニティ・規格空間）: プロトコル規格・Unison KDL スキーマ等の論理名前空間
+
+### UI 基盤の既定値: creo-ui first
+
+UI を持つプロダクト（Web / SwiftUI / GPUI）では、独自 CSS アニメーションや自前部品を書く前に **`creo-ui` エコシステム** を正本とする:
+- Web: `@chronista-club/creo-ui`（tokens / components / shells / controls）、`@chronista-club/creo-ui-frame`（Frame / FLIP / timeline）、`@chronista-club/creo-ui-rhythm`（拍ベース遷移）、`@chronista-club/creo-ui-icons`（共通モノクロ Phosphor アイコン）
+- SwiftUI: `CreoUI`（`CreoRhythm`・`CreoIcon` 等、Frame モジュールは無し）
+- GPUI (Rust): `creo-ui-gpui`（`frame`・`CreoIcon` 等、独立 Rhythm モジュールは無し）
+
+カラー絵文字や OS 固有 `SF Symbols` の直指定、1st View での重複導線（上部バーと画面内の二重検索・二重操作）、表層ラベルへの内部比喩・仮文言の露出、巨大フォントのアプリ同梱を避け、未導入環境では OS 標準フォントへ自動フォールバックさせる。
 
 ---
 
